@@ -1,0 +1,8 @@
+{
+  "name": "Tv Visualizer Caster",
+  "description": "Real-time 29-style music visualizer, synchronized LRCLIB lyrics, TV secondary-display caster with OLED remote control, and Android Auto companion.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

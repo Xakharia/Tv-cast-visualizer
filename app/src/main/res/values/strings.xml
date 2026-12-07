@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Tv Visualizer Caster</string>
+    <string name="dream_description">Tv Visualizer Caster OLED charging screensaver</string>
+    <string name="wallpaper_description">Tv Visualizer Caster live wallpaper</string>
+    <string name="notification_channel_name">Audio Engine &amp; TV Cast Monitor</string>
+    <string name="notification_channel_desc">Keeps audio analysis, background TV casting, and Android Auto companion synchronized</string>
+    <string name="notification_listener_label">Tv Visualizer Caster Media Monitor</string>
+</resources>

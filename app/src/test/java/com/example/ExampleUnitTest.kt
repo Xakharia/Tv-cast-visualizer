@@ -1,0 +1,276 @@
+package com.example
+
+import android.media.session.PlaybackState
+import com.example.audio.FftProcessor
+import com.example.cast.AnalysisLatencyBuffer
+import com.example.data.remote.LrcParser
+import com.example.model.ALLOWED_FPS_OPTIONS
+import com.example.model.AudioAnalysisFrame
+import com.example.model.AudioInputSource
+import com.example.model.BigLyricAnimation
+import com.example.model.BigLyricColorOption
+import com.example.model.LyricFontSize
+import com.example.model.LyricTransitionEffect
+import com.example.model.PlaybackStatus
+import com.example.model.VisualizerColorScheme
+import com.example.model.VisualizerConfig
+import com.example.model.VisualizerStyle
+import com.example.service.MediaSessionBridge
+import com.example.ui.lyrics.containsRtlScript
+import com.example.ui.lyrics.resolveBigLyricColors
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.PI
+import kotlin.math.sin
+
+class ExampleUnitTest {
+
+    @Test
+    fun visualizerCollectionHas29UniqueStylesAndFavoritesFilteringWorks() {
+        val styles = VisualizerStyle.entries
+        assertEquals(29, styles.size)
+        assertEquals(29, styles.map { it.index }.distinct().size)
+        assertEquals(VisualizerStyle.STEREO_LED_VERTICAL, styles[24])
+        assertEquals(VisualizerStyle.STEREO_LED_HORIZONTAL, styles[25])
+        assertEquals(VisualizerStyle.ANALOG_STEREO_VU, styles[26])
+        assertEquals(VisualizerStyle.VFD_STEREO_VU, styles[27])
+        assertEquals(VisualizerStyle.GOLD_WATTS_VU, styles[28])
+
+        val cfgAll = VisualizerConfig(favoriteStyleIndices = setOf(2, 5, 28), favoritesOnlyMode = false)
+        assertEquals(29, cfgAll.displayableStyles().size)
+
+        val cfgFavOnly = cfgAll.copy(favoritesOnlyMode = true)
+        assertEquals(listOf(2, 5, 28), cfgFavOnly.displayableStyles().map { it.index })
+
+        val cfgEmptyFavFallback = VisualizerConfig(favoriteStyleIndices = emptySet(), favoritesOnlyMode = true)
+        assertEquals(29, cfgEmptyFavFallback.displayableStyles().size)
+    }
+
+    @Test
+    fun fpsOptionsAndColorSchemesAreValid() {
+        assertEquals(listOf(15, 25, 30, 60), ALLOWED_FPS_OPTIONS)
+        assertEquals(60, VisualizerConfig().targetFps)
+        assertEquals(VisualizerColorScheme.ALBUM_ART, VisualizerConfig().colorScheme)
+        assertTrue(VisualizerConfig().glowBlur > 0.5f)
+        assertTrue(VisualizerColorScheme.entries.size >= 2)
+    }
+
+    @Test
+    fun mediaSessionPlaybackStatesMapAccurately() {
+        assertEquals(PlaybackStatus.PLAYING, MediaSessionBridge.mapPlaybackState(PlaybackState.STATE_PLAYING))
+        assertEquals(PlaybackStatus.PLAYING, MediaSessionBridge.mapPlaybackState(PlaybackState.STATE_FAST_FORWARDING))
+        assertEquals(PlaybackStatus.PLAYING, MediaSessionBridge.mapPlaybackState(PlaybackState.STATE_REWINDING))
+        assertEquals(PlaybackStatus.PAUSED, MediaSessionBridge.mapPlaybackState(PlaybackState.STATE_PAUSED))
+        assertEquals(PlaybackStatus.PAUSED, MediaSessionBridge.mapPlaybackState(PlaybackState.STATE_BUFFERING))
+        assertEquals(PlaybackStatus.STOPPED, MediaSessionBridge.mapPlaybackState(PlaybackState.STATE_STOPPED))
+        assertEquals(PlaybackStatus.STOPPED, MediaSessionBridge.mapPlaybackState(PlaybackState.STATE_NONE))
+        assertEquals(PlaybackStatus.IDLE, MediaSessionBridge.mapPlaybackState(null))
+    }
+
+    @Test
+    fun defaultInputSourceIsExternalPlayerSessionAndNoSampleSourceExists() {
+        assertEquals(AudioInputSource.EXTERNAL_SESSION, AudioInputSource.entries.first())
+        assertTrue(AudioInputSource.entries.none { it.name.contains("BUILTIN") })
+    }
+
+    @Test
+    fun lrcParserExtractsSyncedLinesInOrder() {
+        val sampleLrc = """
+            [00:12.50]First line here
+            [00:05.20]Intro line
+            [01:02.00]Chorus begins
+        """.trimIndent()
+        val parsed = LrcParser.parse(sampleLrc, null, 180)
+        assertEquals(3, parsed.size)
+        assertEquals(5_200L, parsed[0].timeMs)
+        assertEquals("Intro line", parsed[0].text)
+        assertEquals(12_500L, parsed[1].timeMs)
+        assertEquals(62_000L, parsed[2].timeMs)
+    }
+
+    @Test
+    fun fftProcessorDetectsAudioEnergy() {
+        val fft = FftProcessor(1024, 44100)
+        val pcm = ShortArray(1024) { i ->
+            (sin(2.0 * PI * 440.0 * i / 44100.0) * 16000.0).toInt().toShort()
+        }
+        val frame = fft.processPcm16(pcm, pcm.size)
+        assertTrue(frame.rms > 0.1f)
+        assertTrue(frame.spectrum.any { it > 0.1f })
+    }
+
+    @Test
+    fun stereoInterleavedPcmComputesExactLeftAndRightChannelDb() {
+        val fft = FftProcessor(1024, 44100)
+        // Left channel: full-scale 1 kHz sine (~0 dBFS); Right channel: silent (-60 dBFS)
+        val pcmLeftOnly = ShortArray(1024 * 2) { idx ->
+            val frameIdx = idx / 2
+            val ch = idx % 2
+            if (ch == 0) {
+                (sin(2.0 * PI * 1000.0 * frameIdx / 44100.0) * 32767.0).toInt().toShort()
+            } else {
+                0
+            }
+        }
+        val leftFrame = fft.processInterleavedPcm16(pcmLeftOnly, pcmLeftOnly.size, channels = 2)
+        assertTrue(leftFrame.isTrueStereo)
+        assertTrue("Expected leftDb ~ 0 dB, got ${leftFrame.leftDb}", leftFrame.leftDb >= -0.5f)
+        assertEquals(-60f, leftFrame.rightDb, 0.01f)
+        assertTrue(leftFrame.leftLevel >= 0.98f)
+        assertEquals(0f, leftFrame.rightLevel, 0.001f)
+
+        // Left channel: silent (-60 dBFS); Right channel: half amplitude (-6.02 dBFS)
+        val pcmRightHalf = ShortArray(1024 * 2) { idx ->
+            val ch = idx % 2
+            if (ch == 1 && idx / 2 == 100) 16384 else 0
+        }
+        val rightFrame = fft.processInterleavedPcm16(pcmRightHalf, pcmRightHalf.size, channels = 2)
+        assertTrue(rightFrame.isTrueStereo)
+        assertEquals(-60f, rightFrame.leftDb, 0.01f)
+        assertTrue("Expected rightDb ~ -6.02 dB, got ${rightFrame.rightDb}", rightFrame.rightDb in -6.2f..-5.9f)
+        assertEquals(0f, rightFrame.leftLevel, 0.001f)
+        assertTrue("Expected rightLevel ~ 0.875, got ${rightFrame.rightLevel}", rightFrame.rightLevel in 0.86f..0.89f)
+    }
+
+    @Test
+    fun monoVisualizerBytesHonestyFlagsNonStereoAndMatchesLeftRightDb() {
+        val fft = FftProcessor(1024, 44100)
+        val fftBytes = ByteArray(128) { 10 }
+        // Place peak at index 13 (not a multiple of 8) to verify full-buffer peak scan
+        val waveBytes = ByteArray(1024) { idx -> if (idx == 13) 192.toByte() else 128.toByte() }
+        val monoFrame = fft.processFftBytes(fftBytes, waveBytes)
+        assertEquals(false, monoFrame.isTrueStereo)
+        assertEquals(monoFrame.leftDb, monoFrame.rightDb, 0.001f)
+        assertEquals(monoFrame.leftLevel, monoFrame.rightLevel, 0.001f)
+        assertTrue("Expected ~ -6.02 dB from sample 13, got ${monoFrame.leftDb}", monoFrame.leftDb in -6.5f..-5.8f)
+
+        val measuredFrame = fft.processFftBytes(
+            fftBytes,
+            waveBytes,
+            measuredPeakDb = -12.4f,
+            measuredRmsDb = -19.8f
+        )
+        assertEquals(-12.4f, measuredFrame.leftDb, 0.01f)
+        assertEquals(-12.4f, measuredFrame.rightDb, 0.01f)
+        assertEquals(-19.8f, measuredFrame.leftRmsDb, 0.01f)
+        assertEquals(-19.8f, measuredFrame.rightRmsDb, 0.01f)
+    }
+
+    @Test
+    fun peakVsRmsDistinguishesInstantaneousSpikesFromAverageSignalEnergy() {
+        val fft = FftProcessor(1024, 44100)
+        // Left: full-scale sine wave (Peak ~ 0 dB, RMS ~ -3.01 dB)
+        // Right: single transient impulse at half scale (Peak ~ -6.02 dB, RMS much lower ~ -36 dB)
+        val pcmStereo = ShortArray(1024 * 2) { idx ->
+            val frameIdx = idx / 2
+            val ch = idx % 2
+            if (ch == 0) {
+                (sin(2.0 * PI * 1000.0 * frameIdx / 44100.0) * 32767.0).toInt().toShort()
+            } else {
+                if (frameIdx == 100) 16384 else 0
+            }
+        }
+        val frame = fft.processInterleavedPcm16(pcmStereo, pcmStereo.size, channels = 2)
+        assertTrue(frame.isTrueStereo)
+        // Left channel sine: Peak ~ 0 dB, RMS ~ -3.01 dB
+        assertTrue("Expected left Peak ~ 0 dB, got ${frame.leftDb}", frame.leftDb >= -0.5f)
+        assertTrue("Expected left RMS ~ -3.01 dB, got ${frame.leftRmsDb}", frame.leftRmsDb in -3.5f..-2.6f)
+        assertTrue(frame.leftRmsDb < frame.leftDb)
+
+        // Right channel impulse: Peak ~ -6.02 dB, RMS < -30 dB
+        assertTrue("Expected right Peak ~ -6.02 dB, got ${frame.rightDb}", frame.rightDb in -6.2f..-5.9f)
+        assertTrue("Expected right RMS < -30 dB for single impulse, got ${frame.rightRmsDb}", frame.rightRmsDb < -30f)
+        assertTrue(frame.rightRmsLevel < frame.rightLevel)
+
+        // Mono visualizer byte fallback: transient spike yields higher Peak than RMS
+        val fftBytes = ByteArray(128) { 10 }
+        val transientWave = ByteArray(1024) { idx -> if (idx == 13) 192.toByte() else 128.toByte() }
+        val monoTransient = fft.processFftBytes(fftBytes, transientWave)
+        assertTrue("Expected mono Peak ~ -6.02 dB, got ${monoTransient.peakDb}", monoTransient.peakDb in -6.5f..-5.8f)
+        assertTrue("Expected mono RMS < -30 dB, got ${monoTransient.rmsDb}", monoTransient.rmsDb < -30f)
+        assertTrue(monoTransient.leftRmsLevel < monoTransient.leftLevel)
+    }
+
+    @Test
+    fun lyricFontSizesEffectsAndRtlDetectionWorkCorrectly() {
+        assertEquals(LyricFontSize.BIG, LyricFontSize.NORMAL.next())
+        assertEquals(LyricFontSize.VERY_BIG, LyricFontSize.BIG.next())
+        assertEquals(LyricFontSize.NORMAL, LyricFontSize.VERY_BIG.next())
+
+        assertEquals(LyricTransitionEffect.FLOW, VisualizerConfig().lyricTransitionEffect)
+
+        assertEquals(LyricTransitionEffect.FADE, LyricTransitionEffect.NORMAL.next())
+        assertEquals(LyricTransitionEffect.SLIDE_RTL, LyricTransitionEffect.FADE.next())
+        assertEquals(LyricTransitionEffect.FLOW, LyricTransitionEffect.SLIDE_RTL.next())
+        assertEquals(LyricTransitionEffect.NORMAL, LyricTransitionEffect.FLOW.next())
+
+        // Farsi & Arabic detection
+        assertTrue(containsRtlScript("سلام دنیا"))
+        assertTrue(containsRtlScript("پژمان و گلبانگ"))
+        assertTrue(containsRtlScript("مرحبا بالعالم"))
+        assertFalse(containsRtlScript("Hello world 123"))
+    }
+
+    @Test
+    fun bigVisualizerLyricsDefaultsAndAutoContrastWork() {
+        val cfg = VisualizerConfig()
+        assertFalse(cfg.showBigVisualizerLyrics)
+        assertEquals(BigLyricAnimation.FADE, cfg.bigLyricAnimation)
+        assertEquals(BigLyricColorOption.AUTO, cfg.bigLyricColor)
+        assertEquals(20, cfg.bigLyricTransparencyPercent)
+
+        // Verify all 6 big lyric animations cycle cleanly
+        assertEquals(6, BigLyricAnimation.entries.size)
+        assertEquals(BigLyricAnimation.EXPLOSION, BigLyricAnimation.FADE.next())
+        assertEquals(BigLyricAnimation.FLY_IN_OUT, BigLyricAnimation.EXPLOSION.next())
+        assertEquals(BigLyricAnimation.ROTATE, BigLyricAnimation.FLY_IN_OUT.next())
+        assertEquals(BigLyricAnimation.DISTORTION, BigLyricAnimation.ROTATE.next())
+        assertEquals(BigLyricAnimation.BOUNCE, BigLyricAnimation.DISTORTION.next())
+        assertEquals(BigLyricAnimation.FADE, BigLyricAnimation.BOUNCE.next())
+
+        // Auto color picks high-luminance ink on dark background
+        val onDark = resolveBigLyricColors(
+            config = cfg.copy(useOledBlackBg = true),
+            albumBitmap = null,
+            albumPrimary = Color(0xFF102030),
+            albumSecondary = null
+        )
+        assertTrue(onDark.textColor.luminance() > 0.5f)
+
+        // Auto color picks dark obsidian ink on bright golden meter background
+        val onGoldMeter = resolveBigLyricColors(
+            config = cfg.copy(styleIndex = VisualizerStyle.GOLD_WATTS_VU.index),
+            albumBitmap = null,
+            albumPrimary = Color(0xFFFFD54F),
+            albumSecondary = null
+        )
+        assertTrue(onGoldMeter.textColor.luminance() < 0.25f)
+    }
+
+    @Test
+    fun analysisLatencyBufferCompensatesBluetoothAudioDelay() {
+        val buffer = AnalysisLatencyBuffer(capacity = 16)
+        assertEquals(0, VisualizerConfig().castLatencyMs)
+
+        val f100 = AudioAnalysisFrame(rms = 0.1f, timestampMs = 1000L)
+        val f200 = AudioAnalysisFrame(rms = 0.4f, timestampMs = 1100L)
+        val f300 = AudioAnalysisFrame(rms = 0.8f, timestampMs = 1200L)
+        val f400 = AudioAnalysisFrame(rms = 0.2f, timestampMs = 1300L)
+
+        buffer.push(f100)
+        buffer.push(f200)
+        buffer.push(f300)
+        buffer.push(f400)
+
+        // With 0 ms delay, latest frame is returned
+        assertEquals(0.2f, buffer.sampleAtDelay(0, nowMs = 1300L)!!.rms, 0.001f)
+        // With +200 ms Bluetooth delay at t=1300, frame from t<=1100 is returned
+        assertEquals(0.4f, buffer.sampleAtDelay(200, nowMs = 1300L)!!.rms, 0.001f)
+        // With larger delay than buffer span, oldest buffered frame is returned smoothly
+        assertEquals(0.1f, buffer.sampleAtDelay(500, nowMs = 1300L)!!.rms, 0.001f)
+    }
+}
