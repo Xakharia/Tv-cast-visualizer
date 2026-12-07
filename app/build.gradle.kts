@@ -119,7 +119,7 @@ dependencies {
   // implementation(libs.googleid)
   // implementation(libs.firebase.appcheck.recaptcha)
   // implementation(libs.firebase.appcheck.debug)
-  implementation(libs.androidx.car.app)
+  // implementation(libs.androidx.car.app)
   // implementation(libs.androidx.car.app.projected)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)

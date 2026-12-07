@@ -1,49 +1,35 @@
-# AA Visualizer
+# MXM Vis
 
 A real-time music visualizer for Android, built with Kotlin and Jetpack Compose.
-It has 27 visual styles and synced lyrics, and it runs on your car's screen
-through Android Auto using CarBridge.
+It includes 29 visual styles, fast stereo VU/LED meters, and bold synced lyrics.
 
 ## Features
 
-- **27 visualizer styles**, with color schemes, favorites, and app themes
-- **Synced lyrics** fetched from [LRCLIB](https://lrclib.net)
+- **29 visualizer styles**, with a 3-column static thumbnail grid, favorites, icon color palettes, and app themes
+- **Synced lyrics** fetched from [LRCLIB](https://lrclib.net) with selectable fonts and animations
 - **Multiple audio sources**
-  - External player sessions (e.g. Poweramp)
+  - External player sessions (e.g. Poweramp, Spotify, YouTube Music)
   - Internal audio capture (Android 10+)
   - Microphone
   - Local audio files
-- **Media mirroring**: shows title, artist, and artwork from the player that is
-  currently playing, using notification access
-- **Live wallpaper** and **screensaver (Daydream)** modes
-- **Android Auto**: runs on the car display through CarBridge
-
-## Android Auto
-
-AA Visualizer is displayed on the car screen through [CarBridge](LINK-TO-CARBRIDGE-REPO).
-
-1. Install and set up CarBridge (see its README).
-2. Install AA Visualizer on the same phone.
-3. Open AA Visualizer through CarBridge on the car screen.
+- **Media mirroring**: shows title, artist, and artwork from the active player using notification access
 
 ## Requirements
 
 - Android 7.0 (API 24) or higher
-- Notification access, to mirror other music apps
+- Notification access, to mirror active music apps
 - Microphone/audio-capture permission, depending on the input source
-- CarBridge, for Android Auto
 
 ## Build
 
 The repository includes a GitHub Actions workflow that builds a debug APK:
 
-1. Go to **Actions → Build AA Visualizer APK → Run workflow**.
-2. When it finishes, download the **AA-Visualizer-debug-APK** artifact.
+1. Go to **Actions → Build MXM Vis APK → Run workflow**.
+2. When it finishes, download the **MXM-Vis-debug-APK** artifact.
 3. Unzip it and install the APK on your phone.
 
-To build locally, open the project in Android Studio and run `./gradlew assembleDebug`.
+To build locally, open the project in Android Studio or run `gradle assembleDebug`.
 
 ## Credits
 
 - Lyrics provided by [LRCLIB](https://lrclib.net)
-- Android Auto display through [CarBridge](LINK-TO-CARBRIDGE-REPO)

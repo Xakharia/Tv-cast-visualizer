@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import androidx.core.content.ContextCompat
 
 /**
  * MediaSession connector service bridging third-party music players
@@ -67,11 +68,12 @@ class MediaNotificationListenerService : NotificationListenerService() {
                 addAction("com.maxmpz.audioplayer.AA_CHANGED")
                 addAction("com.maxmpz.audioplayer.TRACK_CHANGED")
             }
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(powerampReceiver, filter, Context.RECEIVER_EXPORTED)
-            } else {
-                registerReceiver(powerampReceiver, filter)
-            }
+            ContextCompat.registerReceiver(
+                this,
+                powerampReceiver,
+                filter,
+                ContextCompat.RECEIVER_EXPORTED
+            )
             powerampReceiverRegistered = true
         }
     }
