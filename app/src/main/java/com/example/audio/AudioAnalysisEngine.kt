@@ -14,7 +14,6 @@ import android.media.projection.MediaProjection
 import android.os.Build
 import android.util.Log
 import androidx.core.content.ContextCompat
-import com.example.cast.AnalysisLatencyBuffer
 import com.example.model.AudioAnalysisFrame
 import com.example.model.AudioInputSource
 import kotlinx.coroutines.CoroutineScope
@@ -44,8 +43,6 @@ class AudioAnalysisEngine(private val context: Context) {
     private val _hasActiveProjection = MutableStateFlow(false)
     val hasActiveProjection: StateFlow<Boolean> = _hasActiveProjection.asStateFlow()
 
-    private val latencyBuffer = AnalysisLatencyBuffer(capacity = 120)
-
     @Volatile var sensitivity: Float = 1.1f
     @Volatile var frequencyTilt: Float = 0.0f
 
@@ -54,25 +51,14 @@ class AudioAnalysisEngine(private val context: Context) {
     private var audioRecord: AudioRecord? = null
     private var mediaProjection: MediaProjection? = null
 
-    private fun emitFrame(frame: AudioAnalysisFrame) {
-        latencyBuffer.push(frame)
-        _analysisFrame.value = frame
-    }
-
-    fun sampleDelayedFrame(delayMs: Int): AudioAnalysisFrame {
-        return latencyBuffer.sampleAtDelay(delayMs) ?: _analysisFrame.value
-    }
-
     fun submitInternalPcm(pcm: ShortArray, length: Int, channels: Int = 1) {
         if (_activeSource.value == AudioInputSource.LOCAL_FILE) {
-            emitFrame(
-                fftProcessor.processInterleavedPcm16(
-                    pcm = pcm,
-                    length = length,
-                    channels = channels,
-                    sensitivity = sensitivity,
-                    frequencyTilt = frequencyTilt
-                )
+            _analysisFrame.value = fftProcessor.processInterleavedPcm16(
+                pcm = pcm,
+                length = length,
+                channels = channels,
+                sensitivity = sensitivity,
+                frequencyTilt = frequencyTilt
             )
         }
     }
@@ -154,15 +140,13 @@ class AudioAnalysisEngine(private val context: Context) {
                         null
                     }
                     if (r1 == Visualizer.SUCCESS || r2 == Visualizer.SUCCESS) {
-                        emitFrame(
-                            fftProcessor.processFftBytes(
-                                fftBytes = fft,
-                                waveformBytes = if (r2 == Visualizer.SUCCESS) wave else null,
-                                sensitivity = sensitivity,
-                                frequencyTilt = frequencyTilt,
-                                measuredPeakDb = measuredPeakDb,
-                                measuredRmsDb = measuredRmsDb
-                            )
+                        _analysisFrame.value = fftProcessor.processFftBytes(
+                            fftBytes = fft,
+                            waveformBytes = if (r2 == Visualizer.SUCCESS) wave else null,
+                            sensitivity = sensitivity,
+                            frequencyTilt = frequencyTilt,
+                            measuredPeakDb = measuredPeakDb,
+                            measuredRmsDb = measuredRmsDb
                         )
                     }
                     delay(16)
@@ -245,14 +229,12 @@ class AudioAnalysisEngine(private val context: Context) {
                 while (isActive) {
                     val read = record.read(buf, 0, buf.size)
                     if (read > 0) {
-                        emitFrame(
-                            fftProcessor.processInterleavedPcm16(
-                                pcm = buf,
-                                length = read,
-                                channels = channelCount,
-                                sensitivity = sensitivity,
-                                frequencyTilt = frequencyTilt
-                            )
+                        _analysisFrame.value = fftProcessor.processInterleavedPcm16(
+                            pcm = buf,
+                            length = read,
+                            channels = channelCount,
+                            sensitivity = sensitivity,
+                            frequencyTilt = frequencyTilt
                         )
                     }
                 }
@@ -320,14 +302,12 @@ class AudioAnalysisEngine(private val context: Context) {
                 while (isActive) {
                     val read = record.read(buf, 0, buf.size)
                     if (read > 0) {
-                        emitFrame(
-                            fftProcessor.processInterleavedPcm16(
-                                pcm = buf,
-                                length = read,
-                                channels = channelCount,
-                                sensitivity = sensitivity,
-                                frequencyTilt = frequencyTilt
-                            )
+                        _analysisFrame.value = fftProcessor.processInterleavedPcm16(
+                            pcm = buf,
+                            length = read,
+                            channels = channelCount,
+                            sensitivity = sensitivity,
+                            frequencyTilt = frequencyTilt
                         )
                     }
                 }

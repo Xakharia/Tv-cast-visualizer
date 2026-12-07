@@ -50,8 +50,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.model.LyricFontFamily
 import com.example.model.LyricFontSize
 import com.example.model.LyricTransitionEffect
+import com.example.ui.theme.toComposeFontFamily
 import kotlinx.coroutines.delay
 
 /**
@@ -89,6 +91,7 @@ fun AnimatedLyricLineBanner(
     onCycleFontSize: () -> Unit,
     onCycleTransitionEffect: () -> Unit,
     modifier: Modifier = Modifier,
+    fontFamily: LyricFontFamily = LyricFontFamily.DEFAULT,
     onLongClickBanner: () -> Unit = onCycleTransitionEffect,
     longClickLabel: String = "Show big lyrics on visualizer",
     containerColor: Color = Color.Black.copy(alpha = 0.65f),
@@ -185,9 +188,10 @@ fun AnimatedLyricLineBanner(
                     Text(
                         text = currentLine,
                         style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = fontFamily.toComposeFontFamily(),
                             fontSize = fontSize.overlaySp.sp,
                             lineHeight = (fontSize.overlaySp * 1.32f).sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             textDirection = if (lineRtl) TextDirection.Rtl else TextDirection.Content
                         ),
                         textAlign = TextAlign.Center,

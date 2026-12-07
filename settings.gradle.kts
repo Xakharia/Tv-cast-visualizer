@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Tv Visualizer Caster"
+rootProject.name = "MXM Vis"
 
 include(":app")

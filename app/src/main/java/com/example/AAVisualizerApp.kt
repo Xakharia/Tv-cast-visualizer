@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.Color
 import com.example.audio.AudioAnalysisEngine
 import com.example.audio.AudioOutputMonitor
 import com.example.audio.BuiltinAudioPlayer
-import com.example.cast.TvCastManager
 import com.example.data.local.AppDatabase
 import com.example.data.local.UserPreferencesRepository
 import com.example.data.repository.AudioRepository
@@ -79,21 +78,10 @@ class AppContainer(private val context: Context) {
         extractAlbumArtPalette(bmp)
     }.stateIn(scope, SharingStarted.Eagerly, null to null)
 
-    val tvCastManager = TvCastManager(
-        appContext = context,
-        configFlow = visualizerConfig,
-        playbackFlow = currentPlayback,
-        lyricsFlow = lyricsState,
-        albumBitmapFlow = albumBitmap,
-        composeColorsFlow = albumAccentColors,
-        delayedFrameProvider = { delayMs -> analysisEngine.sampleDelayedFrame(delayMs) }
-    )
-
     private var lastFetchedTrackKey: String? = null
 
     init {
         outputMonitor.start()
-        tvCastManager.startMonitoring()
         MediaSessionBridge.refreshAccessStatus(context)
 
         scope.launch {

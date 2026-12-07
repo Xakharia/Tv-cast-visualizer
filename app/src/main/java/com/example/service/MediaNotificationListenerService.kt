@@ -14,7 +14,7 @@ import android.service.notification.StatusBarNotification
 /**
  * MediaSession connector service bridging third-party music players
  * (Spotify, YouTube Music, Apple Music, Poweramp, etc.) into MediaSessionBridge
- * for phone display and Android Auto CarAppService rendering.
+ * for MXM Vis display and synced lyrics.
  */
 class MediaNotificationListenerService : NotificationListenerService() {
     private var sessionManager: MediaSessionManager? = null

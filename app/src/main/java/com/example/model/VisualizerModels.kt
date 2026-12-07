@@ -67,16 +67,13 @@ enum class AppThemeStyle(val label: String, val subtitle: String) {
     FLAT_MINIMAL("Flat Contrast", "Crisp matte automotive high-legibility UI")
 }
 
-enum class CarScreenPreset(
-    val label: String,
-    val aspectRatio: Float?,
-    val widthDpLabel: String
-) {
-    DEVICE_NATIVE("Device Native", null, "Adaptive"),
-    AA_STANDARD("AA Standard (800×480)", 800f / 480f, "5:3 Car"),
-    AA_HD("AA HD (1280×720)", 1280f / 720f, "16:9 Car"),
-    AA_ULTRAWIDE("AA Ultrawide (1920×720)", 1920f / 720f, "8:3 Wide"),
-    AA_PORTRAIT("AA Portrait Split (720×1080)", 720f / 1080f, "2:3 Portrait")
+enum class LyricFontFamily(val label: String) {
+    DEFAULT("Default"),
+    ROBOTO("Roboto"),
+    MODERN_ANTIQUA("Modern Antiqua"),
+    OUTFIT("Outfit");
+
+    fun next(): LyricFontFamily = entries[(ordinal + 1) % entries.size]
 }
 
 enum class LyricFontSize(
@@ -125,7 +122,7 @@ enum class BigLyricColorOption(val label: String, val argbHex: Long?) {
     fun next(): BigLyricColorOption = entries[(ordinal + 1) % entries.size]
 }
 
-val ALLOWED_FPS_OPTIONS = listOf(15, 25, 30, 60)
+val ALLOWED_FPS_OPTIONS = listOf(30, 60, 90, 120)
 
 @Immutable
 data class VisualizerConfig(
@@ -146,6 +143,7 @@ data class VisualizerConfig(
     val showLyricsOverlay: Boolean = true,
     val showClockOverlay: Boolean = true,
     val lyricFontSize: LyricFontSize = LyricFontSize.NORMAL,
+    val lyricFontFamily: LyricFontFamily = LyricFontFamily.DEFAULT,
     val lyricTransitionEffect: LyricTransitionEffect = LyricTransitionEffect.FLOW,
     val showBigVisualizerLyrics: Boolean = false,
     val bigLyricAnimation: BigLyricAnimation = BigLyricAnimation.FADE,
@@ -153,11 +151,8 @@ data class VisualizerConfig(
     val bigLyricTransparencyPercent: Int = 20,
     val themeStyle: AppThemeStyle = AppThemeStyle.DARK_STUDIO,
     val customAccentHex: Long = 0xFF00E5FF,
-    val carScreenPreset: CarScreenPreset = CarScreenPreset.DEVICE_NATIVE,
-    val screensaverBrightness: Float = 0.65f,
     val favoriteStyleIndices: Set<Int> = emptySet(),
-    val favoritesOnlyMode: Boolean = false,
-    val castLatencyMs: Int = 0
+    val favoritesOnlyMode: Boolean = false
 ) {
     val activeStyle: VisualizerStyle
         get() = VisualizerStyle.entries.getOrElse(styleIndex) { VisualizerStyle.CLASSIC_BARS }

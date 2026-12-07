@@ -430,8 +430,8 @@ private fun updateStereoPeakState(
     }
 
     if (!isGlowPass) {
-        peaks[64] = if (leftRaw >= peaks[64]) leftRaw else (peaks[64] - 0.012f).coerceAtLeast(leftRaw)
-        peaks[65] = if (rightRaw >= peaks[65]) rightRaw else (peaks[65] - 0.012f).coerceAtLeast(rightRaw)
+        peaks[64] = if (leftRaw >= peaks[64]) leftRaw else (peaks[64] - 0.085f).coerceAtLeast(leftRaw)
+        peaks[65] = if (rightRaw >= peaks[65]) rightRaw else (peaks[65] - 0.085f).coerceAtLeast(rightRaw)
     }
 
     return StereoLevels(
@@ -492,11 +492,13 @@ internal fun updateStereoRmsState(
     }
 
     if (!isGlowPass) {
-        // Short-period RMS ballistics (~200-300 ms integration for analog VU needle)
-        val lCoeff = if (leftRaw > peaks[66]) 0.24f else 0.12f
-        val rCoeff = if (rightRaw > peaks[67]) 0.24f else 0.12f
-        peaks[66] = (peaks[66] + (leftRaw - peaks[66]) * lCoeff).coerceIn(0f, 1f)
-        peaks[67] = (peaks[67] + (rightRaw - peaks[67]) * rCoeff).coerceIn(0f, 1f)
+        // Fast attack and rapid drop so stereo meters reflect quick volume changes immediately
+        val lCoeff = if (leftRaw >= peaks[66]) 0.78f else 0.74f
+        val rCoeff = if (rightRaw >= peaks[67]) 0.78f else 0.74f
+        val nextL = (peaks[66] + (leftRaw - peaks[66]) * lCoeff).coerceIn(0f, 1f)
+        val nextR = (peaks[67] + (rightRaw - peaks[67]) * rCoeff).coerceIn(0f, 1f)
+        peaks[66] = if (leftRaw < 0.015f && nextL < 0.04f) leftRaw else nextL
+        peaks[67] = if (rightRaw < 0.015f && nextR < 0.04f) rightRaw else nextR
     }
 
     val smoothLeft = peaks[66].coerceIn(0f, 1f)

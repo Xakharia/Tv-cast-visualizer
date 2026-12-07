@@ -32,20 +32,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.model.BigLyricAnimation
 import com.example.model.BigLyricColorOption
+import com.example.model.LyricFontFamily
 import com.example.model.LyricFontSize
 import com.example.model.LyricTransitionEffect
+import com.example.ui.theme.toComposeFontFamily
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LyricsCustomizationSheet(
     lyricFontSize: LyricFontSize,
+    lyricFontFamily: LyricFontFamily,
     lyricTransitionEffect: LyricTransitionEffect,
     showBigVisualizerLyrics: Boolean,
     bigLyricAnimation: BigLyricAnimation,
     bigLyricColor: BigLyricColorOption,
     bigLyricTransparencyPercent: Int,
     onSelectFontSize: (LyricFontSize) -> Unit,
+    onSelectFontFamily: (LyricFontFamily) -> Unit,
     onSelectTransitionEffect: (LyricTransitionEffect) -> Unit,
     onSetBigVisualizerLyrics: (Boolean) -> Unit,
     onSelectBigLyricAnimation: (BigLyricAnimation) -> Unit,
@@ -178,6 +182,32 @@ fun LyricsCustomizationSheet(
                 valueRange = 0f..85f,
                 modifier = Modifier.testTag("big_transparency_slider")
             )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(
+                text = "Lyric Font",
+                style = MaterialTheme.typography.labelLarge
+            )
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                LyricFontFamily.entries.forEach { family ->
+                    FilterChip(
+                        selected = lyricFontFamily == family,
+                        onClick = { onSelectFontFamily(family) },
+                        label = {
+                            Text(
+                                text = family.label,
+                                fontFamily = family.toComposeFontFamily(),
+                                fontWeight = FontWeight.Bold
+                            )
+                        },
+                        modifier = Modifier.testTag("sheet_lyric_font_chip_${family.name}")
+                    )
+                }
+            }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

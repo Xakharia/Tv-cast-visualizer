@@ -29,17 +29,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
@@ -70,8 +68,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.example.cast.TvCastPickerSheetContent
-import com.example.cast.TvRemoteControlScreen
 import com.example.service.AudioMonitorService
 import com.example.ui.dashboard.CarDashboardScreen
 import com.example.ui.lyrics.LyricsScreen
@@ -92,7 +88,7 @@ private data class NavTab(
 )
 
 private val APP_TABS = listOf(
-    NavTab(ROUTE_CAR_DASHBOARD, "Auto", Icons.Default.DirectionsCar),
+    NavTab(ROUTE_CAR_DASHBOARD, "Viz", Icons.Default.Equalizer),
     NavTab(ROUTE_VISUALIZER, "Styles", Icons.Default.GraphicEq),
     NavTab(ROUTE_LYRICS, "Lyrics", Icons.Default.Lyrics),
     NavTab(ROUTE_SETTINGS, "Engine", Icons.Default.Tune)
@@ -124,21 +120,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStart() {
-        super.onStart()
-        viewModel.attachActivity(this)
-    }
-
     override fun onResume() {
         super.onResume()
         viewModel.refreshSystemStatus()
         viewModel.reattachActiveAudioSource()
         resumeTick++
-    }
-
-    override fun onDestroy() {
-        viewModel.detachActivity(this)
-        super.onDestroy()
     }
 
     private fun startMonitorService() {
@@ -159,7 +145,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AAVisualizerRoot(
     viewModel: MainViewModel,
@@ -179,18 +164,12 @@ fun AAVisualizerRoot(
     val activeSource by viewModel.activeInputSource.collectAsStateWithLifecycle()
     val engineStatus by viewModel.engineStatus.collectAsStateWithLifecycle()
     val currentDevice by viewModel.currentDevice.collectAsStateWithLifecycle()
-    val availableAudioRoutes by viewModel.availableAudioRoutes.collectAsStateWithLifecycle()
-    val selectedPreferredRouteId by viewModel.selectedPreferredAudioRouteId.collectAsStateWithLifecycle()
     val autoLyricsEnabled by viewModel.autoLyricsEnabled.collectAsStateWithLifecycle()
     val notificationAccessGranted by viewModel.notificationAccessGranted.collectAsStateWithLifecycle()
     val firstRunPermissionsPrompted by viewModel.firstRunPermissionsPrompted.collectAsStateWithLifecycle()
     val mediaVolumePercent by viewModel.mediaVolumePercent.collectAsStateWithLifecycle()
     val isFullscreen by viewModel.isFullscreen.collectAsStateWithLifecycle()
-    val isCarFullscreen by viewModel.isCarFullscreen.collectAsStateWithLifecycle()
-    val screensaverPreview by viewModel.isScreensaverPreview.collectAsStateWithLifecycle()
-    val castState by viewModel.castState.collectAsStateWithLifecycle()
-
-    var showCastSheet by remember { mutableStateOf(false) }
+    val isVizFullscreen by viewModel.isVizFullscreen.collectAsStateWithLifecycle()
 
     var permCheckNonce by androidx.compose.runtime.remember { mutableIntStateOf(0) }
     val checkTrigger = resumeTick + permCheckNonce
@@ -268,53 +247,10 @@ fun AAVisualizerRoot(
         )
     }
 
-    if (castState.isCasting) {
-        TvRemoteControlScreen(
-            castState = castState,
-            config = config,
-            playback = playback,
-            lyricsState = lyricsState,
-            activeSource = activeSource,
-            engineStatus = engineStatus,
-            currentDevice = currentDevice,
-            audioRoutes = availableAudioRoutes,
-            selectedPreferredRouteId = selectedPreferredRouteId,
-            mediaVolumePercent = mediaVolumePercent,
-            autoLyricsEnabled = autoLyricsEnabled,
-            onStopCasting = viewModel::stopTvCasting,
-            onSelectAudioRoute = viewModel::selectPreferredAudioRoute,
-            onSetCastLatencyMs = viewModel::setCastLatencyMs,
-            onTogglePlayPause = viewModel::togglePlayPause,
-            onPrevTrack = viewModel::prevTrack,
-            onNextTrack = viewModel::nextTrack,
-            onSeekTo = viewModel::seekTo,
-            onAdjustVolume = viewModel::adjustMediaVolume,
-            onSelectStyle = viewModel::selectVisualizerStyle,
-            onCycleVisualizer = viewModel::cycleVisualizer,
-            onToggleFavorite = viewModel::toggleFavoriteStyle,
-            onSetFavoritesOnly = viewModel::setFavoritesOnlyMode,
-            onUpdateConfig = viewModel::updateVisualizerConfig,
-            onSetTargetFps = viewModel::setTargetFps,
-            onSetAutoLyrics = viewModel::setAutoLyrics,
-            onRefreshLyrics = viewModel::fetchLyrics,
-            onAdjustLyricsOffset = viewModel::adjustLyricsOffset,
-            onSelectInputSource = viewModel::switchInputSource,
-            onPickLocalFile = viewModel::playLocalAudioUri,
-            onMediaProjectionResult = viewModel::startPlaybackCaptureWithProjection
-        )
-        return
-    }
-
     val frame by viewModel.analysisFrame.collectAsStateWithLifecycle()
-    val hasAvailableTvDisplays = castState.availableDisplays.isNotEmpty()
-    val openCastPicker = {
-        viewModel.refreshCastDisplays()
-        showCastSheet = true
-    }
 
     val hideChrome = (isFullscreen && currentRoute == ROUTE_VISUALIZER) ||
-        (isCarFullscreen && currentRoute == ROUTE_CAR_DASHBOARD) ||
-        (screensaverPreview && currentRoute == ROUTE_SETTINGS)
+        (isVizFullscreen && currentRoute == ROUTE_CAR_DASHBOARD)
 
     fun navigateTab(route: String) {
         navController.navigate(route) {
@@ -380,8 +316,8 @@ fun AAVisualizerRoot(
                             lyricsState = lyricsState,
                             albumBitmap = albumBitmap,
                             albumColors = albumColors,
-                            isFullscreen = isCarFullscreen,
-                            onSetFullscreen = viewModel::setCarFullscreen,
+                            isFullscreen = isVizFullscreen,
+                            onSetFullscreen = viewModel::setVizFullscreen,
                             onTogglePlayPause = viewModel::togglePlayPause,
                             onNextTrack = viewModel::nextTrack,
                             onPrevTrack = viewModel::prevTrack,
@@ -399,9 +335,7 @@ fun AAVisualizerRoot(
                             onCycleLyricFontSize = { viewModel.cycleLyricFontSize() },
                             onCycleLyricTransitionEffect = { viewModel.cycleLyricTransitionEffect() },
                             onSetBigVisualizerLyrics = viewModel::setBigVisualizerLyrics,
-                            onCycleBigLyricAnimation = viewModel::cycleBigLyricAnimation,
-                            hasAvailableTvDisplays = hasAvailableTvDisplays,
-                            onOpenCastPicker = openCastPicker
+                            onCycleBigLyricAnimation = viewModel::cycleBigLyricAnimation
                         )
                     }
                     composable(ROUTE_VISUALIZER) {
@@ -417,10 +351,6 @@ fun AAVisualizerRoot(
                             isFullscreen = isFullscreen,
                             onToggleFullscreen = { viewModel.setFullscreen(!isFullscreen) },
                             onTogglePlayPause = viewModel::togglePlayPause,
-                            onNextTrack = viewModel::nextTrack,
-                            onPrevTrack = viewModel::prevTrack,
-                            onSeekTo = viewModel::seekTo,
-                            onPickLocalFile = viewModel::playLocalAudioUri,
                             onMediaProjectionResult = viewModel::startPlaybackCaptureWithProjection,
                             onSelectStyle = viewModel::selectVisualizerStyle,
                             onToggleFavorite = viewModel::toggleFavoriteStyle,
@@ -429,11 +359,9 @@ fun AAVisualizerRoot(
                             onCycleColorScheme = viewModel::cycleColorScheme,
                             onUpdateConfig = viewModel::updateVisualizerConfig,
                             onCycleLyricFontSize = { viewModel.cycleLyricFontSize() },
-                            onCycleLyricTransitionEffect = { viewModel.cycleLyricTransitionEffect() },
+                            onCycleLyricTransitionEffect = viewModel::cycleLyricTransitionEffect,
                             onSetBigVisualizerLyrics = viewModel::setBigVisualizerLyrics,
-                            onCycleBigLyricAnimation = viewModel::cycleBigLyricAnimation,
-                            hasAvailableTvDisplays = hasAvailableTvDisplays,
-                            onOpenCastPicker = openCastPicker
+                            onCycleBigLyricAnimation = viewModel::cycleBigLyricAnimation
                         )
                     }
                     composable(ROUTE_LYRICS) {
@@ -442,6 +370,7 @@ fun AAVisualizerRoot(
                             lyricsState = lyricsState,
                             autoLyricsEnabled = autoLyricsEnabled,
                             lyricFontSize = config.lyricFontSize,
+                            lyricFontFamily = config.lyricFontFamily,
                             lyricTransitionEffect = config.lyricTransitionEffect,
                             showBigVisualizerLyrics = config.showBigVisualizerLyrics,
                             bigLyricAnimation = config.bigLyricAnimation,
@@ -455,6 +384,7 @@ fun AAVisualizerRoot(
                             onSelectFontSize = { size ->
                                 viewModel.updateVisualizerConfig { it.copy(lyricFontSize = size) }
                             },
+                            onSelectFontFamily = viewModel::setLyricFontFamily,
                             onSelectTransitionEffect = { eff ->
                                 viewModel.updateVisualizerConfig { it.copy(lyricTransitionEffect = eff) }
                             },
@@ -470,36 +400,15 @@ fun AAVisualizerRoot(
                             activeSource = activeSource,
                             engineStatus = engineStatus,
                             config = config,
-                            frame = frame,
-                            playback = playback,
                             albumColors = albumColors,
-                            screensaverPreview = screensaverPreview,
-                            onSetScreensaverPreview = viewModel::setScreensaverPreview,
                             onSelectInputSource = viewModel::switchInputSource,
                             onPickLocalFile = viewModel::playLocalAudioUri,
-                            onAddLocalFiles = viewModel::addLocalAudioUris,
                             onMediaProjectionResult = viewModel::startPlaybackCaptureWithProjection,
                             onSetTargetFps = viewModel::setTargetFps,
-                            onUpdateConfig = viewModel::updateVisualizerConfig,
-                            castState = castState,
-                            onOpenCastPicker = openCastPicker,
-                            onSetCastLatencyMs = viewModel::setCastLatencyMs
+                            onUpdateConfig = viewModel::updateVisualizerConfig
                         )
                     }
                 }
-            }
-        }
-
-        if (showCastSheet) {
-            ModalBottomSheet(onDismissRequest = { showCastSheet = false }) {
-                TvCastPickerSheetContent(
-                    castState = castState,
-                    castLatencyMs = config.castLatencyMs,
-                    onSetCastLatencyMs = viewModel::setCastLatencyMs,
-                    onRefreshDisplays = viewModel::refreshCastDisplays,
-                    onStartCasting = { displayId -> viewModel.startTvCasting(displayId) },
-                    onDismiss = { showCastSheet = false }
-                )
             }
         }
     }
@@ -534,7 +443,7 @@ private fun FirstRunPermissionsDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "Allow Notification and Media Access so AA Visualizer can read External Player Sessions and mirror track info to Android Auto.",
+                    text = "Allow Notification and Media Access so MXM Vis can read External Player Sessions and display track metadata & synced lyrics.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

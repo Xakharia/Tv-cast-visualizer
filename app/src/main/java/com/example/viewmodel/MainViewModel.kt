@@ -13,13 +13,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.AAVisualizerApp
 import com.example.audio.LocalAudioLibrary
-import com.example.cast.AudioRouteOption
-import com.example.cast.TvCastState
 import com.example.model.ALLOWED_FPS_OPTIONS
 import com.example.model.AudioAnalysisFrame
 import com.example.model.AudioInputSource
 import com.example.model.BigLyricAnimation
 import com.example.model.BigLyricColorOption
+import com.example.model.LyricFontFamily
 import com.example.model.LyricFontSize
 import com.example.model.LyricTransitionEffect
 import com.example.model.LyricsUiState
@@ -50,11 +49,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val engineStatus: StateFlow<String> = container.analysisEngine.statusText
     val hasActiveProjection: StateFlow<Boolean> = container.analysisEngine.hasActiveProjection
     val currentDevice: StateFlow<OutputDeviceType> = container.outputMonitor.currentDevice
-    val availableAudioRoutes: StateFlow<List<AudioRouteOption>> = container.outputMonitor.availableRoutes
     val currentPlayback: StateFlow<PlaybackMetadata> = container.currentPlayback
     val lyricsState: StateFlow<LyricsUiState> = container.lyricsState
     val notificationAccessGranted: StateFlow<Boolean> = MediaSessionBridge.notificationAccessGranted
-    val castState: StateFlow<TvCastState> = container.tvCastManager.castState
 
     val visualizerConfig: StateFlow<VisualizerConfig> = container.visualizerConfig
     val autoLyricsEnabled: StateFlow<Boolean> = repo.autoLyricsEnabled.stateIn(
@@ -67,17 +64,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val albumBitmap: StateFlow<Bitmap?> = container.albumBitmap
     val albumAccentColors: StateFlow<Pair<Color?, Color?>> = container.albumAccentColors
 
-    private val _selectedPreferredAudioRouteId = MutableStateFlow<Int?>(null)
-    val selectedPreferredAudioRouteId: StateFlow<Int?> = _selectedPreferredAudioRouteId.asStateFlow()
-
     private val _isFullscreen = MutableStateFlow(false)
     val isFullscreen: StateFlow<Boolean> = _isFullscreen.asStateFlow()
 
-    private val _isCarFullscreen = MutableStateFlow(true)
-    val isCarFullscreen: StateFlow<Boolean> = _isCarFullscreen.asStateFlow()
-
-    private val _isScreensaverPreview = MutableStateFlow(false)
-    val isScreensaverPreview: StateFlow<Boolean> = _isScreensaverPreview.asStateFlow()
+    private val _isVizFullscreen = MutableStateFlow(true)
+    val isVizFullscreen: StateFlow<Boolean> = _isVizFullscreen.asStateFlow()
 
     private val _mediaVolumePercent = MutableStateFlow(readMediaVolumePercent())
     val mediaVolumePercent: StateFlow<Int> = _mediaVolumePercent.asStateFlow()
@@ -86,51 +77,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _isFullscreen.value = fullscreen
     }
 
-    fun setCarFullscreen(fullscreen: Boolean) {
-        _isCarFullscreen.value = fullscreen
-    }
-
-    fun setScreensaverPreview(active: Boolean) {
-        _isScreensaverPreview.value = active
-    }
-
-    fun attachActivity(activity: Activity) {
-        container.tvCastManager.attachActivity(activity)
-    }
-
-    fun detachActivity(activity: Activity) {
-        container.tvCastManager.detachActivity(activity)
-    }
-
-    fun refreshCastDisplays() {
-        container.tvCastManager.refreshDisplays()
-    }
-
-    fun startTvCasting(displayId: Int? = null): Boolean {
-        return container.tvCastManager.startCasting(displayId)
-    }
-
-    fun stopTvCasting() {
-        container.tvCastManager.stopCasting()
-    }
-
-    fun setCastLatencyMs(latencyMs: Int) {
-        val clamped = latencyMs.coerceIn(-500, 500)
-        viewModelScope.launch {
-            repo.updateVisualizerConfig { it.copy(castLatencyMs = clamped) }
-        }
-    }
-
-    fun selectPreferredAudioRoute(route: AudioRouteOption?) {
-        _selectedPreferredAudioRouteId.value = route?.id
-        val deviceInfo = route?.let { container.outputMonitor.findOutputDeviceById(it.id) }
-        container.builtinPlayer.setPreferredOutputDevice(deviceInfo)
+    fun setVizFullscreen(fullscreen: Boolean) {
+        _isVizFullscreen.value = fullscreen
     }
 
     fun refreshSystemStatus() {
         MediaSessionBridge.pollActiveSessions(app)
         container.outputMonitor.refresh()
-        container.tvCastManager.refreshDisplays()
         _mediaVolumePercent.value = readMediaVolumePercent()
     }
 
@@ -184,15 +137,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             repo.setAudioInputSource(AudioInputSource.LOCAL_FILE)
             container.analysisEngine.switchSource(AudioInputSource.LOCAL_FILE)
             container.builtinPlayer.playLocalFile(uri)
-        }
-    }
-
-    fun addLocalAudioUris(uris: List<Uri>) {
-        if (uris.isEmpty()) return
-        viewModelScope.launch(Dispatchers.IO) {
-            uris.forEach { uri ->
-                runCatching { container.builtinPlayer.registerLocalFile(uri) }
-            }
         }
     }
 
@@ -375,6 +319,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         return next
+    }
+
+    fun setLyricFontFamily(fontFamily: LyricFontFamily) {
+        viewModelScope.launch {
+            repo.updateVisualizerConfig { it.copy(lyricFontFamily = fontFamily) }
+        }
     }
 
     fun cycleLyricTransitionEffect(): LyricTransitionEffect {

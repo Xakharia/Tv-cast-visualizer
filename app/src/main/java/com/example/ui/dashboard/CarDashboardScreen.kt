@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -37,8 +36,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -47,7 +44,6 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,7 +75,6 @@ import androidx.core.content.ContextCompat
 import com.example.model.AudioAnalysisFrame
 import com.example.model.AudioInputSource
 import com.example.model.BigLyricAnimation
-import com.example.model.CarScreenPreset
 import com.example.model.LyricsUiState
 import com.example.model.OutputDeviceType
 import com.example.model.PlaybackMetadata
@@ -131,8 +126,6 @@ fun CarDashboardScreen(
         onUpdateConfig { it.copy(bigLyricAnimation = it.bigLyricAnimation.next()) }
         next
     },
-    hasAvailableTvDisplays: Boolean = false,
-    onOpenCastPicker: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -179,8 +172,8 @@ fun CarDashboardScreen(
     var bigLyricBannerLabel by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(config.animationSpeed, config.targetFps) {
-        val fps = config.targetFps.coerceIn(15, 60)
-        val intervalNs = (1_000_000_000L / fps).coerceAtLeast(16_000_000L)
+        val fps = config.targetFps.coerceIn(30, 120)
+        val intervalNs = (1_000_000_000L / fps).coerceAtLeast(8_000_000L)
         var lastTickNs = 0L
         while (isActive) {
             withFrameNanos { frameTimeNanos ->
@@ -244,39 +237,14 @@ fun CarDashboardScreen(
             .then(if (isFullscreen) Modifier else Modifier.padding(12.dp)),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (!isFullscreen) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                items(CarScreenPreset.entries) { preset ->
-                    FilterChip(
-                        selected = config.carScreenPreset == preset,
-                        onClick = { onUpdateConfig { it.copy(carScreenPreset = preset) } },
-                        label = { Text(preset.label) },
-                        modifier = Modifier.testTag("car_preset_${preset.name}")
-                    )
-                }
-            }
-        }
-
-        val presetRatio = if (isFullscreen) null else config.carScreenPreset.aspectRatio
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
             contentAlignment = Alignment.Center
         ) {
-            val containerModifier = if (presetRatio != null) {
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(presetRatio, matchHeightConstraintsFirst = presetRatio < 1f)
-            } else {
-                Modifier.fillMaxSize()
-            }
-
             Surface(
-                modifier = containerModifier,
+                modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(if (isFullscreen) 0.dp else 24.dp),
                 color = if (config.useOledBlackBg) Color.Black else Color(config.backgroundHex),
                 border = if (isFullscreen) null else BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f))
@@ -564,7 +532,6 @@ fun CarDashboardScreen(
                                 CarAutoTopBar(
                                     config = config,
                                     isFullscreen = isFullscreen,
-                                    hasAvailableTvDisplays = hasAvailableTvDisplays,
                                     onToggleFavorite = { idx ->
                                         topBarInteractionTick++
                                         onToggleFavorite(idx)
@@ -577,10 +544,6 @@ fun CarDashboardScreen(
                                         topBarInteractionTick++
                                         onSetFullscreen(!isFullscreen)
                                     },
-                                    onOpenCastPicker = {
-                                        topBarInteractionTick++
-                                        onOpenCastPicker()
-                                    },
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                 )
                             }
@@ -589,6 +552,7 @@ fun CarDashboardScreen(
                                 AnimatedLyricLineBanner(
                                     lyricText = currentLyric,
                                     fontSize = config.lyricFontSize,
+                                    fontFamily = config.lyricFontFamily,
                                     transitionEffect = config.lyricTransitionEffect,
                                     onCycleFontSize = onCycleLyricFontSize,
                                     onCycleTransitionEffect = onCycleLyricTransitionEffect,
@@ -640,7 +604,6 @@ fun CarDashboardScreen(
                                 CarAutoTopBar(
                                     config = config,
                                     isFullscreen = isFullscreen,
-                                    hasAvailableTvDisplays = hasAvailableTvDisplays,
                                     onToggleFavorite = { idx ->
                                         topBarInteractionTick++
                                         onToggleFavorite(idx)
@@ -652,10 +615,6 @@ fun CarDashboardScreen(
                                     onToggleFullscreen = {
                                         topBarInteractionTick++
                                         onSetFullscreen(!isFullscreen)
-                                    },
-                                    onOpenCastPicker = {
-                                        topBarInteractionTick++
-                                        onOpenCastPicker()
                                     },
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                                 )

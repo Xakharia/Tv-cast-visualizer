@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.GraphicEq
@@ -81,11 +80,9 @@ import java.util.Locale
 internal fun CarAutoTopBar(
     config: VisualizerConfig,
     isFullscreen: Boolean,
-    hasAvailableTvDisplays: Boolean = false,
     onToggleFavorite: (Int) -> Unit,
     onSetFavoritesOnly: (Boolean) -> Unit,
     onToggleFullscreen: () -> Unit,
-    onOpenCastPicker: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val isCurrentFav = config.styleIndex in config.favoriteStyleIndices
@@ -145,37 +142,18 @@ internal fun CarAutoTopBar(
             }
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(
-                onClick = onOpenCastPicker,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .background(
-                        if (hasAvailableTvDisplays) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-                        else Color.Black.copy(alpha = 0.55f),
-                        CircleShape
-                    )
-                    .testTag("car_cast_tv_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Cast,
-                    contentDescription = "Cast visualizer to TV",
-                    tint = if (hasAvailableTvDisplays) MaterialTheme.colorScheme.primary else Color.White
-                )
-            }
-            IconButton(
-                onClick = onToggleFullscreen,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-                    .testTag("car_fullscreen_toggle")
-            ) {
-                Icon(
-                    if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                    contentDescription = "Toggle car presets and navigation bar",
-                    tint = Color.White
-                )
-            }
+        IconButton(
+            onClick = onToggleFullscreen,
+            modifier = Modifier
+                .minimumInteractiveComponentSize()
+                .background(Color.Black.copy(alpha = 0.55f), CircleShape)
+                .testTag("car_fullscreen_toggle")
+        ) {
+            Icon(
+                if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                contentDescription = "Toggle fullscreen navigation bar",
+                tint = Color.White
+            )
         }
     }
 }
@@ -209,6 +187,7 @@ internal fun CarAutoBottomDeck(
             AnimatedLyricLineBanner(
                 lyricText = currentLyric,
                 fontSize = config.lyricFontSize,
+                fontFamily = config.lyricFontFamily,
                 transitionEffect = config.lyricTransitionEffect,
                 onCycleFontSize = onCycleLyricFontSize,
                 onCycleTransitionEffect = onCycleLyricTransitionEffect,

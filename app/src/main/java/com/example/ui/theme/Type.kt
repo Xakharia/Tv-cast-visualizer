@@ -7,6 +7,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.model.LyricFontFamily
 
 val SpaceGroteskFontFamily = FontFamily(
     Font(R.font.space_grotesk, FontWeight.Normal),
@@ -18,7 +19,8 @@ val PlusJakartaFontFamily = FontFamily(
     Font(R.font.plus_jakarta_sans, FontWeight.Normal),
     Font(R.font.plus_jakarta_sans, FontWeight.Medium),
     Font(R.font.plus_jakarta_sans, FontWeight.SemiBold),
-    Font(R.font.plus_jakarta_sans, FontWeight.Bold)
+    Font(R.font.plus_jakarta_sans, FontWeight.Bold),
+    Font(R.font.plus_jakarta_sans, FontWeight.ExtraBold)
 )
 
 val JetBrainsMonoFontFamily = FontFamily(
@@ -26,6 +28,37 @@ val JetBrainsMonoFontFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Medium),
     Font(R.font.jetbrains_mono, FontWeight.Bold)
 )
+
+val RobotoFontFamily = FontFamily(
+    Font(R.font.roboto, FontWeight.Normal),
+    Font(R.font.roboto, FontWeight.Medium),
+    Font(R.font.roboto, FontWeight.SemiBold),
+    Font(R.font.roboto, FontWeight.Bold),
+    Font(R.font.roboto, FontWeight.ExtraBold)
+)
+
+val ModernAntiquaFontFamily = FontFamily(
+    Font(R.font.modern_antiqua, FontWeight.Normal),
+    Font(R.font.modern_antiqua, FontWeight.Medium),
+    Font(R.font.modern_antiqua, FontWeight.SemiBold),
+    Font(R.font.modern_antiqua, FontWeight.Bold),
+    Font(R.font.modern_antiqua, FontWeight.ExtraBold)
+)
+
+val OutfitFontFamily = FontFamily(
+    Font(R.font.outfit, FontWeight.Normal),
+    Font(R.font.outfit, FontWeight.Medium),
+    Font(R.font.outfit, FontWeight.SemiBold),
+    Font(R.font.outfit, FontWeight.Bold),
+    Font(R.font.outfit, FontWeight.ExtraBold)
+)
+
+fun LyricFontFamily.toComposeFontFamily(): FontFamily = when (this) {
+    LyricFontFamily.DEFAULT -> PlusJakartaFontFamily
+    LyricFontFamily.ROBOTO -> RobotoFontFamily
+    LyricFontFamily.MODERN_ANTIQUA -> ModernAntiquaFontFamily
+    LyricFontFamily.OUTFIT -> OutfitFontFamily
+}
 
 val AppTypography = Typography(
     displayLarge = TextStyle(

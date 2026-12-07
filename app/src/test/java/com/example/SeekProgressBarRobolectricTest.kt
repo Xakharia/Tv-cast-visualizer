@@ -52,6 +52,7 @@ import com.example.ui.dashboard.ExpandableSeekProgressBar
 import com.example.ui.lyrics.LyricsScreen
 import com.example.ui.theme.AAVisualizerTheme
 import com.example.ui.visualizer.VisualizerCanvas
+import com.example.ui.visualizer.VisualizerScreen
 import com.example.ui.visualizer.extractAlbumArtPalette
 import com.example.ui.visualizer.resolveVisualizerPalette
 import org.junit.Assert.assertEquals
@@ -577,5 +578,50 @@ class SeekProgressBarRobolectricTest {
         composeRule.onNodeWithTag("sheet_big_lyrics_switch").performScrollTo().performClick()
         settle(100)
         assertTrue(bigEnabled)
+    }
+
+    @Test
+    @Config(qualifiers = "w480dp-h800dp")
+    fun `styles screen renders static 3 column thumbnails with top right star and no playback card`() {
+        composeRule.mainClock.autoAdvance = false
+        var config by mutableStateOf(VisualizerConfig())
+
+        composeRule.setContent {
+            AAVisualizerTheme {
+                VisualizerScreen(
+                    frame = AudioAnalysisFrame(rms = 0.5f, bass = 0.7f, mid = 0.4f, treble = 0.3f),
+                    config = config,
+                    playback = PlaybackMetadata(title = "Track", artist = "Artist"),
+                    lyricsState = LyricsUiState(),
+                    albumBitmap = null,
+                    albumColors = null to null,
+                    activeSource = AudioInputSource.EXTERNAL_SESSION,
+                    engineStatus = "Active",
+                    isFullscreen = false,
+                    onToggleFullscreen = {},
+                    onTogglePlayPause = {},
+                    onSelectStyle = { idx -> config = config.copy(styleIndex = idx) },
+                    onToggleFavorite = { idx ->
+                        val next = config.favoriteStyleIndices.toMutableSet().apply {
+                            if (contains(idx)) remove(idx) else add(idx)
+                        }
+                        config = config.copy(favoriteStyleIndices = next)
+                    },
+                    onSetFavoritesOnly = { config = config.copy(favoritesOnlyMode = it) },
+                    onCycleVisualizer = {},
+                    onCycleColorScheme = { VisualizerColorScheme.CYBER_CYAN },
+                    onUpdateConfig = { t -> config = t(config) }
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(150)
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("play_pause_button").assertDoesNotExist()
+        composeRule.onNodeWithTag("visualizer_style_0").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("favorite_star_0").performScrollTo().assertIsDisplayed().performClick()
+        composeRule.mainClock.advanceTimeBy(100)
+        assertTrue(0 in config.favoriteStyleIndices)
     }
 }

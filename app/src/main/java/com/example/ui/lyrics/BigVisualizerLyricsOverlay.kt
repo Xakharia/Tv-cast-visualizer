@@ -43,9 +43,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.BigLyricAnimation
 import com.example.model.BigLyricColorOption
+import com.example.model.LyricFontFamily
 import com.example.model.LyricFontSize
 import com.example.model.VisualizerConfig
 import com.example.model.VisualizerStyle
+import com.example.ui.theme.toComposeFontFamily
 import com.example.ui.visualizer.resolveVisualizerPalette
 import kotlin.math.PI
 import kotlin.math.abs
@@ -279,6 +281,7 @@ fun BigVisualizerLyricsOverlay(
                 isIncoming = false,
                 progress = p,
                 animation = config.bigLyricAnimation,
+                fontFamily = config.lyricFontFamily,
                 fontSp = fontSp,
                 textColor = resolvedColors.textColor,
                 shadowColor = resolvedColors.shadowColor,
@@ -294,6 +297,7 @@ fun BigVisualizerLyricsOverlay(
             isIncoming = true,
             progress = p,
             animation = config.bigLyricAnimation,
+            fontFamily = config.lyricFontFamily,
             fontSp = fontSp,
             textColor = resolvedColors.textColor,
             shadowColor = resolvedColors.shadowColor,
@@ -348,6 +352,7 @@ private fun AnimatedBigLyricTextInstance(
     isIncoming: Boolean,
     progress: Float,
     animation: BigLyricAnimation,
+    fontFamily: LyricFontFamily,
     fontSp: Float,
     textColor: Color,
     shadowColor: Color,
@@ -469,6 +474,7 @@ private fun AnimatedBigLyricTextInstance(
     }
 
     val textStyle = MaterialTheme.typography.headlineMedium.copy(
+        fontFamily = fontFamily.toComposeFontFamily(),
         fontSize = fontSp.sp,
         lineHeight = (fontSp * 1.24f).sp,
         fontWeight = FontWeight.ExtraBold,

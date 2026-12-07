@@ -16,7 +16,7 @@ import com.example.model.AppThemeStyle
 import com.example.model.AudioInputSource
 import com.example.model.BigLyricAnimation
 import com.example.model.BigLyricColorOption
-import com.example.model.CarScreenPreset
+import com.example.model.LyricFontFamily
 import com.example.model.LyricFontSize
 import com.example.model.LyricTransitionEffect
 import com.example.model.VisualizerColorScheme
@@ -47,20 +47,18 @@ class UserPreferencesRepository(private val context: Context) {
         val SHOW_CLOCK = booleanPreferencesKey("show_clock")
         val THEME_STYLE = stringPreferencesKey("theme_style")
         val ACCENT_HEX = longPreferencesKey("accent_hex")
-        val CAR_PRESET = stringPreferencesKey("car_preset")
-        val SCREENSAVER_BRIGHTNESS = floatPreferencesKey("screensaver_brightness")
         val FAVORITE_STYLES = stringSetPreferencesKey("favorite_styles")
         val FAVORITES_ONLY = booleanPreferencesKey("favorites_only")
         val AUDIO_INPUT_SOURCE = stringPreferencesKey("audio_input_source")
         val AUTO_LYRICS_FETCH = booleanPreferencesKey("auto_lyrics_fetch")
         val FIRST_RUN_PERMISSIONS_PROMPTED = booleanPreferencesKey("first_run_permissions_prompted")
         val LYRIC_FONT_SIZE = stringPreferencesKey("lyric_font_size")
+        val LYRIC_FONT_FAMILY = stringPreferencesKey("lyric_font_family")
         val LYRIC_TRANSITION_EFFECT = stringPreferencesKey("lyric_transition_effect")
         val SHOW_BIG_VISUALIZER_LYRICS = booleanPreferencesKey("show_big_visualizer_lyrics")
         val BIG_LYRIC_ANIMATION = stringPreferencesKey("big_lyric_animation")
         val BIG_LYRIC_COLOR = stringPreferencesKey("big_lyric_color")
         val BIG_LYRIC_TRANSPARENCY_PERCENT = intPreferencesKey("big_lyric_transparency_percent")
-        val CAST_LATENCY_MS = intPreferencesKey("cast_latency_ms")
     }
 
     val visualizerConfig: Flow<VisualizerConfig> = context.dataStore.data.map { prefs ->
@@ -104,6 +102,9 @@ class UserPreferencesRepository(private val context: Context) {
             lyricFontSize = prefs[Keys.LYRIC_FONT_SIZE]?.let {
                 runCatching { LyricFontSize.valueOf(it) }.getOrNull()
             } ?: LyricFontSize.NORMAL,
+            lyricFontFamily = prefs[Keys.LYRIC_FONT_FAMILY]?.let {
+                runCatching { LyricFontFamily.valueOf(it) }.getOrNull()
+            } ?: LyricFontFamily.DEFAULT,
             lyricTransitionEffect = prefs[Keys.LYRIC_TRANSITION_EFFECT]?.let {
                 runCatching { LyricTransitionEffect.valueOf(it) }.getOrNull()
             } ?: LyricTransitionEffect.FLOW,
@@ -119,13 +120,8 @@ class UserPreferencesRepository(private val context: Context) {
                 runCatching { AppThemeStyle.valueOf(it) }.getOrNull()
             } ?: AppThemeStyle.DARK_STUDIO,
             customAccentHex = prefs[Keys.ACCENT_HEX] ?: 0xFF00E5FF,
-            carScreenPreset = prefs[Keys.CAR_PRESET]?.let {
-                runCatching { CarScreenPreset.valueOf(it) }.getOrNull()
-            } ?: CarScreenPreset.DEVICE_NATIVE,
-            screensaverBrightness = prefs[Keys.SCREENSAVER_BRIGHTNESS] ?: 0.65f,
             favoriteStyleIndices = favSet,
-            favoritesOnlyMode = prefs[Keys.FAVORITES_ONLY] ?: false,
-            castLatencyMs = (prefs[Keys.CAST_LATENCY_MS] ?: 0).coerceIn(-500, 500)
+            favoritesOnlyMode = prefs[Keys.FAVORITES_ONLY] ?: false
         )
     }
 
@@ -151,6 +147,7 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.SHOW_LYRICS] = updated.showLyricsOverlay
             prefs[Keys.SHOW_CLOCK] = updated.showClockOverlay
             prefs[Keys.LYRIC_FONT_SIZE] = updated.lyricFontSize.name
+            prefs[Keys.LYRIC_FONT_FAMILY] = updated.lyricFontFamily.name
             prefs[Keys.LYRIC_TRANSITION_EFFECT] = updated.lyricTransitionEffect.name
             prefs[Keys.SHOW_BIG_VISUALIZER_LYRICS] = updated.showBigVisualizerLyrics
             prefs[Keys.BIG_LYRIC_ANIMATION] = updated.bigLyricAnimation.name
@@ -158,11 +155,8 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.BIG_LYRIC_TRANSPARENCY_PERCENT] = updated.bigLyricTransparencyPercent.coerceIn(0, 85)
             prefs[Keys.THEME_STYLE] = updated.themeStyle.name
             prefs[Keys.ACCENT_HEX] = updated.customAccentHex
-            prefs[Keys.CAR_PRESET] = updated.carScreenPreset.name
-            prefs[Keys.SCREENSAVER_BRIGHTNESS] = updated.screensaverBrightness
             prefs[Keys.FAVORITE_STYLES] = updated.favoriteStyleIndices.map { it.toString() }.toSet()
             prefs[Keys.FAVORITES_ONLY] = updated.favoritesOnlyMode
-            prefs[Keys.CAST_LATENCY_MS] = updated.castLatencyMs.coerceIn(-500, 500)
         }
     }
 

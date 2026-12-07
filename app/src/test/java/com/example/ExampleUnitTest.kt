@@ -2,13 +2,13 @@ package com.example
 
 import android.media.session.PlaybackState
 import com.example.audio.FftProcessor
-import com.example.cast.AnalysisLatencyBuffer
 import com.example.data.remote.LrcParser
 import com.example.model.ALLOWED_FPS_OPTIONS
 import com.example.model.AudioAnalysisFrame
 import com.example.model.AudioInputSource
 import com.example.model.BigLyricAnimation
 import com.example.model.BigLyricColorOption
+import com.example.model.LyricFontFamily
 import com.example.model.LyricFontSize
 import com.example.model.LyricTransitionEffect
 import com.example.model.PlaybackStatus
@@ -52,7 +52,7 @@ class ExampleUnitTest {
 
     @Test
     fun fpsOptionsAndColorSchemesAreValid() {
-        assertEquals(listOf(15, 25, 30, 60), ALLOWED_FPS_OPTIONS)
+        assertEquals(listOf(30, 60, 90, 120), ALLOWED_FPS_OPTIONS)
         assertEquals(60, VisualizerConfig().targetFps)
         assertEquals(VisualizerColorScheme.ALBUM_ART, VisualizerConfig().colorScheme)
         assertTrue(VisualizerConfig().glowBlur > 0.5f)
@@ -252,25 +252,20 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun analysisLatencyBufferCompensatesBluetoothAudioDelay() {
-        val buffer = AnalysisLatencyBuffer(capacity = 16)
-        assertEquals(0, VisualizerConfig().castLatencyMs)
-
-        val f100 = AudioAnalysisFrame(rms = 0.1f, timestampMs = 1000L)
-        val f200 = AudioAnalysisFrame(rms = 0.4f, timestampMs = 1100L)
-        val f300 = AudioAnalysisFrame(rms = 0.8f, timestampMs = 1200L)
-        val f400 = AudioAnalysisFrame(rms = 0.2f, timestampMs = 1300L)
-
-        buffer.push(f100)
-        buffer.push(f200)
-        buffer.push(f300)
-        buffer.push(f400)
-
-        // With 0 ms delay, latest frame is returned
-        assertEquals(0.2f, buffer.sampleAtDelay(0, nowMs = 1300L)!!.rms, 0.001f)
-        // With +200 ms Bluetooth delay at t=1300, frame from t<=1100 is returned
-        assertEquals(0.4f, buffer.sampleAtDelay(200, nowMs = 1300L)!!.rms, 0.001f)
-        // With larger delay than buffer span, oldest buffered frame is returned smoothly
-        assertEquals(0.1f, buffer.sampleAtDelay(500, nowMs = 1300L)!!.rms, 0.001f)
+    fun lyricFontFamiliesIncludeRobotoModernAntiquaAndOutfit() {
+        assertEquals(
+            listOf(
+                LyricFontFamily.DEFAULT,
+                LyricFontFamily.ROBOTO,
+                LyricFontFamily.MODERN_ANTIQUA,
+                LyricFontFamily.OUTFIT
+            ),
+            LyricFontFamily.entries
+        )
+        assertEquals(LyricFontFamily.DEFAULT, VisualizerConfig().lyricFontFamily)
+        assertEquals(LyricFontFamily.ROBOTO, LyricFontFamily.DEFAULT.next())
+        assertEquals(LyricFontFamily.MODERN_ANTIQUA, LyricFontFamily.ROBOTO.next())
+        assertEquals(LyricFontFamily.OUTFIT, LyricFontFamily.MODERN_ANTIQUA.next())
+        assertEquals(LyricFontFamily.DEFAULT, LyricFontFamily.OUTFIT.next())
     }
 }

@@ -7,14 +7,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.media.projection.MediaProjectionManager
-import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,16 +23,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -42,16 +39,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AudioFile
-import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tune
@@ -89,6 +82,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -103,7 +98,6 @@ import com.example.model.VisualizerCategory
 import com.example.model.VisualizerColorScheme
 import com.example.model.VisualizerConfig
 import com.example.model.VisualizerStyle
-import com.example.ui.dashboard.ExpandableSeekProgressBar
 import com.example.ui.lyrics.AnimatedLyricLineBanner
 import com.example.ui.lyrics.BigVisualizerLyricsOverlay
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -127,10 +121,6 @@ fun VisualizerScreen(
     isFullscreen: Boolean,
     onToggleFullscreen: () -> Unit,
     onTogglePlayPause: () -> Unit,
-    onNextTrack: () -> Unit,
-    onPrevTrack: () -> Unit,
-    onSeekTo: (Long) -> Unit,
-    onPickLocalFile: (Uri) -> Unit,
     onMediaProjectionResult: (Int, Intent) -> Unit = { _, _ -> },
     onSelectStyle: (Int) -> Unit,
     onToggleFavorite: (Int) -> Unit,
@@ -148,8 +138,6 @@ fun VisualizerScreen(
         onUpdateConfig { it.copy(bigLyricAnimation = it.bigLyricAnimation.next()) }
         next
     },
-    hasAvailableTvDisplays: Boolean = false,
-    onOpenCastPicker: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -188,14 +176,9 @@ fun VisualizerScreen(
         }
     }
 
-    val audioPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument(),
-        onResult = { uri -> uri?.let(onPickLocalFile) }
-    )
-
     LaunchedEffect(config.animationSpeed, config.targetFps) {
-        val fps = config.targetFps.coerceIn(15, 60)
-        val intervalNs = (1_000_000_000L / fps).coerceAtLeast(16_000_000L)
+        val fps = config.targetFps.coerceIn(30, 120)
+        val intervalNs = (1_000_000_000L / fps).coerceAtLeast(8_000_000L)
         var lastTickNs = 0L
         while (isActive) {
             withFrameNanos { frameTimeNanos ->
@@ -232,9 +215,7 @@ fun VisualizerScreen(
             onCycleLyricFontSize = onCycleLyricFontSize,
             onCycleLyricTransitionEffect = onCycleLyricTransitionEffect,
             onSetBigVisualizerLyrics = onSetBigVisualizerLyrics,
-            onCycleBigLyricAnimation = onCycleBigLyricAnimation,
-            hasAvailableTvDisplays = hasAvailableTvDisplays,
-            onOpenCastPicker = onOpenCastPicker
+            onCycleBigLyricAnimation = onCycleBigLyricAnimation
         )
         return
     }
@@ -277,14 +258,12 @@ fun VisualizerScreen(
                     onOpenCustomize = { showCustomizeSheet = true },
                     onCycleVisualizer = onCycleVisualizer,
                     onCycleColorScheme = onCycleColorScheme,
-                    onCycleLyricFontSize = onCycleLyricFontSize,
-                    onCycleLyricTransitionEffect = onCycleLyricTransitionEffect,
                     onSetBigVisualizerLyrics = onSetBigVisualizerLyrics,
                     onCycleBigLyricAnimation = onCycleBigLyricAnimation,
-                    hasAvailableTvDisplays = hasAvailableTvDisplays,
-                    onOpenCastPicker = onOpenCastPicker,
+                    onCycleLyricFontSize = onCycleLyricFontSize,
+                    onCycleLyricTransitionEffect = onCycleLyricTransitionEffect,
                     modifier = Modifier
-                        .weight(1.3f)
+                        .weight(1.2f)
                         .fillMaxHeight()
                 )
                 Column(
@@ -294,20 +273,10 @@ fun VisualizerScreen(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    PlaybackControlCard(
-                        playback = playback,
-                        activeSource = activeSource,
-                        onTogglePlayPause = onTogglePlayPause,
-                        onPrevTrack = onPrevTrack,
-                        onNextTrack = onNextTrack,
-                        onSeekTo = onSeekTo,
-                        onOpenFilePicker = { audioPicker.launch(arrayOf("audio/*")) }
-                    )
                     StyleSelectorSection(
                         styles = filteredStyles,
-                        selectedStyleIndex = config.styleIndex,
-                        favoriteStyleIndices = config.favoriteStyleIndices,
-                        favoritesOnlyMode = config.favoritesOnlyMode,
+                        config = config,
+                        albumColors = albumColors,
                         selectedCategory = selectedCategory,
                         onSelectCategory = { selectedCategory = it },
                         onSelectStyle = onSelectStyle,
@@ -342,12 +311,10 @@ fun VisualizerScreen(
                     onOpenCustomize = { showCustomizeSheet = true },
                     onCycleVisualizer = onCycleVisualizer,
                     onCycleColorScheme = onCycleColorScheme,
-                    onCycleLyricFontSize = onCycleLyricFontSize,
-                    onCycleLyricTransitionEffect = onCycleLyricTransitionEffect,
                     onSetBigVisualizerLyrics = onSetBigVisualizerLyrics,
                     onCycleBigLyricAnimation = onCycleBigLyricAnimation,
-                    hasAvailableTvDisplays = hasAvailableTvDisplays,
-                    onOpenCastPicker = onOpenCastPicker,
+                    onCycleLyricFontSize = onCycleLyricFontSize,
+                    onCycleLyricTransitionEffect = onCycleLyricTransitionEffect,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(270.dp)
@@ -386,7 +353,7 @@ fun VisualizerScreen(
                             }
                             IconButton(
                                 onClick = { dismissedStereoCapturePrompt = true },
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.minimumInteractiveComponentSize()
                             ) {
                                 Icon(Icons.Default.Close, contentDescription = "Dismiss")
                             }
@@ -394,21 +361,10 @@ fun VisualizerScreen(
                     }
                 }
 
-                PlaybackControlCard(
-                    playback = playback,
-                    activeSource = activeSource,
-                    onTogglePlayPause = onTogglePlayPause,
-                    onPrevTrack = onPrevTrack,
-                    onNextTrack = onNextTrack,
-                    onSeekTo = onSeekTo,
-                    onOpenFilePicker = { audioPicker.launch(arrayOf("audio/*")) }
-                )
-
                 StyleSelectorSection(
                     styles = filteredStyles,
-                    selectedStyleIndex = config.styleIndex,
-                    favoriteStyleIndices = config.favoriteStyleIndices,
-                    favoritesOnlyMode = config.favoritesOnlyMode,
+                    config = config,
+                    albumColors = albumColors,
                     selectedCategory = selectedCategory,
                     onSelectCategory = { selectedCategory = it },
                     onSelectStyle = onSelectStyle,
@@ -424,6 +380,7 @@ fun VisualizerScreen(
         ModalBottomSheet(onDismissRequest = { showCustomizeSheet = false }) {
             VisualizerCustomizationSheet(
                 config = config,
+                albumColors = albumColors,
                 onUpdateConfig = onUpdateConfig
             )
         }
@@ -453,8 +410,6 @@ private fun VisualizerStageCard(
     onCycleLyricTransitionEffect: () -> Unit,
     onSetBigVisualizerLyrics: (Boolean) -> Unit,
     onCycleBigLyricAnimation: () -> BigLyricAnimation,
-    hasAvailableTvDisplays: Boolean = false,
-    onOpenCastPicker: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val bgColor = if (config.useOledBlackBg) Color.Black else Color(config.backgroundHex)
@@ -546,7 +501,7 @@ private fun VisualizerStageCard(
                 )
             }
 
-            androidx.compose.animation.AnimatedVisibility(
+            AnimatedVisibility(
                 visible = bigLyricFeedback != null,
                 modifier = Modifier.align(Alignment.Center)
             ) {
@@ -586,23 +541,6 @@ private fun VisualizerStageCard(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(
-                        onClick = onOpenCastPicker,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .background(
-                                if (hasAvailableTvDisplays) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-                                else Color.Black.copy(alpha = 0.5f),
-                                CircleShape
-                            )
-                            .testTag("visualizer_cast_tv_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Cast,
-                            contentDescription = "Cast to TV",
-                            tint = if (hasAvailableTvDisplays) MaterialTheme.colorScheme.primary else Color.White
-                        )
-                    }
                     IconButton(
                         onClick = onOpenCustomize,
                         modifier = Modifier
@@ -645,6 +583,7 @@ private fun VisualizerStageCard(
                         transitionEffect = config.lyricTransitionEffect,
                         onCycleFontSize = onCycleLyricFontSize,
                         onCycleTransitionEffect = onCycleLyricTransitionEffect,
+                        fontFamily = config.lyricFontFamily,
                         onLongClickBanner = {
                             onSetBigVisualizerLyrics(true)
                             bigLyricFeedback = "Big Lyrics: ${config.bigLyricAnimation.label}"
@@ -707,112 +646,10 @@ private fun EnergyBadge(label: String, value: Float, color: Color) {
 }
 
 @Composable
-private fun PlaybackControlCard(
-    playback: PlaybackMetadata,
-    activeSource: AudioInputSource,
-    onTogglePlayPause: () -> Unit,
-    onPrevTrack: () -> Unit,
-    onNextTrack: () -> Unit,
-    onSeekTo: (Long) -> Unit,
-    onOpenFilePicker: () -> Unit
-) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-    ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "${playback.appLabel.uppercase()} • ${playback.status.label.uppercase()}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = playback.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = listOf(playback.artist, playback.album).filter { it.isNotBlank() }.joinToString(" • ")
-                            .ifEmpty { activeSource.label },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onPrevTrack, modifier = Modifier.minimumInteractiveComponentSize()) {
-                        Icon(Icons.Default.SkipPrevious, contentDescription = "Previous track")
-                    }
-                    IconButton(
-                        onClick = onTogglePlayPause,
-                        modifier = Modifier
-                            .size(50.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black)
-                            .border(1.5.dp, Color(0xFF2196F3), CircleShape)
-                            .testTag("play_pause_button")
-                    ) {
-                        Icon(
-                            imageVector = if (playback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (playback.isPlaying) "Pause" else "Play",
-                            tint = Color.White
-                        )
-                    }
-                    IconButton(onClick = onNextTrack, modifier = Modifier.minimumInteractiveComponentSize()) {
-                        Icon(Icons.Default.SkipNext, contentDescription = "Next track")
-                    }
-                }
-            }
-
-            if (playback.durationMs > 0L) {
-                ExpandableSeekProgressBar(
-                    positionMs = playback.positionMs,
-                    durationMs = playback.durationMs,
-                    onSeekTo = onSeekTo,
-                    textColor = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                FilterChip(
-                    selected = activeSource == AudioInputSource.LOCAL_FILE,
-                    onClick = onOpenFilePicker,
-                    label = { Text("Pick Local Audio File") },
-                    leadingIcon = { Icon(Icons.Default.AudioFile, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                    modifier = Modifier.testTag("pick_audio_file_chip")
-                )
-                Text(
-                    text = "Swipe visualizer left/right to switch style",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun StyleSelectorSection(
     styles: List<VisualizerStyle>,
-    selectedStyleIndex: Int,
-    favoriteStyleIndices: Set<Int>,
-    favoritesOnlyMode: Boolean,
+    config: VisualizerConfig,
+    albumColors: Pair<Color?, Color?>,
     selectedCategory: VisualizerCategory?,
     onSelectCategory: (VisualizerCategory?) -> Unit,
     onSelectStyle: (Int) -> Unit,
@@ -826,16 +663,16 @@ private fun StyleSelectorSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = if (favoritesOnlyMode) "Favorite Visualizers (${styles.size})" else "${VisualizerStyle.entries.size} Visualizer Engines",
+                text = if (config.favoritesOnlyMode) "Favorites (${styles.size})" else "Visualizer Styles (${styles.size})",
                 style = MaterialTheme.typography.titleMedium
             )
             FilterChip(
-                selected = favoritesOnlyMode,
-                onClick = { onSetFavoritesOnly(!favoritesOnlyMode) },
-                label = { Text("Favorites Only (${favoriteStyleIndices.size})") },
+                selected = config.favoritesOnlyMode,
+                onClick = { onSetFavoritesOnly(!config.favoritesOnlyMode) },
+                label = { Text("Favorites (${config.favoriteStyleIndices.size})") },
                 leadingIcon = {
                     Icon(
-                        if (favoritesOnlyMode) Icons.Default.Star else Icons.Default.StarBorder,
+                        if (config.favoritesOnlyMode) Icons.Default.Star else Icons.Default.StarBorder,
                         contentDescription = null,
                         modifier = Modifier.size(16.dp)
                     )
@@ -859,70 +696,72 @@ private fun StyleSelectorSection(
                 )
             }
         }
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(vertical = 2.dp)
-        ) {
-            items(styles, key = { it.index }) { style ->
-                val selected = style.index == selectedStyleIndex
-                val isFav = style.index in favoriteStyleIndices
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                    else MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(
-                        width = if (selected) 1.5.dp else 1.dp,
-                        color = if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
-                    ),
-                    modifier = Modifier
-                        .width(168.dp)
-                        .clickable { onSelectStyle(style.index) }
-                        .testTag("visualizer_style_${style.index}")
+
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val rows = styles.chunked(3)
+            rows.forEach { rowStyles ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                    rowStyles.forEach { style ->
+                        val selected = style.index == config.styleIndex
+                        val isFav = style.index in config.favoriteStyleIndices
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (config.useOledBlackBg) Color.Black else Color(config.backgroundHex),
+                            border = BorderStroke(
+                                width = if (selected) 2.dp else 1.dp,
+                                color = if (selected) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .aspectRatio(1.35f)
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onSelectStyle(style.index) }
+                                .semantics { contentDescription = style.title }
+                                .testTag("visualizer_style_${style.index}")
                         ) {
-                            Text(
-                                text = "#${style.index + 1} • ${style.category.label}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(
-                                onClick = { onToggleFavorite(style.index) },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .size(32.dp)
-                                    .testTag("favorite_star_${style.index}")
-                            ) {
-                                Icon(
-                                    imageVector = if (isFav) Icons.Default.Star else Icons.Default.StarBorder,
-                                    contentDescription = if (isFav) "Remove ${style.title} from favorites" else "Add ${style.title} to favorites",
-                                    tint = if (isFav) Color(0xFFFFD54F) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(20.dp)
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                VisualizerStyleThumbnail(
+                                    style = style,
+                                    config = config,
+                                    albumColors = albumColors,
+                                    modifier = Modifier.fillMaxSize()
                                 )
+
+                                IconButton(
+                                    onClick = { onToggleFavorite(style.index) },
+                                    modifier = Modifier
+                                        .align(Alignment.TopEnd)
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("favorite_star_${style.index}")
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.Black.copy(alpha = 0.62f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isFav) Icons.Default.Star else Icons.Default.StarBorder,
+                                            contentDescription = if (isFav) {
+                                                "Remove ${style.title} from favorites"
+                                            } else {
+                                                "Add ${style.title} to favorites"
+                                            },
+                                            tint = if (isFav) Color(0xFFFFD54F) else Color.White,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
                             }
                         }
-                        Text(
-                            text = style.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = style.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                    }
+                    repeat(3 - rowStyles.size) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
@@ -933,6 +772,7 @@ private fun StyleSelectorSection(
 @Composable
 private fun VisualizerCustomizationSheet(
     config: VisualizerConfig,
+    albumColors: Pair<Color?, Color?>,
     onUpdateConfig: ((VisualizerConfig) -> VisualizerConfig) -> Unit
 ) {
     Column(
@@ -944,16 +784,14 @@ private fun VisualizerCustomizationSheet(
     ) {
         Text("Visualizer Customization", style = MaterialTheme.typography.titleLarge)
 
-        Text("Color Scheme", style = MaterialTheme.typography.labelLarge)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(VisualizerColorScheme.entries) { scheme ->
-                FilterChip(
-                    selected = config.colorScheme == scheme,
-                    onClick = { onUpdateConfig { it.copy(colorScheme = scheme) } },
-                    label = { Text(scheme.label) }
-                )
-            }
-        }
+        Text("Color Palette", style = MaterialTheme.typography.labelLarge)
+        VisualizerColorPaletteSelector(
+            selectedScheme = config.colorScheme,
+            customAccentHex = config.customAccentHex,
+            albumColors = albumColors,
+            onSelectScheme = { scheme -> onUpdateConfig { it.copy(colorScheme = scheme) } },
+            testTagPrefix = "sheet_color_scheme_"
+        )
 
         ToggleRow("Pure Black OLED Background", config.useOledBlackBg) { checked ->
             onUpdateConfig { it.copy(useOledBlackBg = checked) }
@@ -1040,9 +878,7 @@ private fun FullscreenVisualizerStage(
     onCycleLyricFontSize: () -> Unit,
     onCycleLyricTransitionEffect: () -> Unit,
     onSetBigVisualizerLyrics: (Boolean) -> Unit,
-    onCycleBigLyricAnimation: () -> BigLyricAnimation,
-    hasAvailableTvDisplays: Boolean = false,
-    onOpenCastPicker: () -> Unit = {}
+    onCycleBigLyricAnimation: () -> BigLyricAnimation
 ) {
     var showHud by remember { mutableStateOf(true) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -1077,23 +913,6 @@ private fun FullscreenVisualizerStage(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(
-                        onClick = onOpenCastPicker,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .background(
-                                if (hasAvailableTvDisplays) MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
-                                else Color.Black.copy(alpha = 0.6f),
-                                CircleShape
-                            )
-                            .testTag("fullscreen_cast_tv_button")
-                    ) {
-                        Icon(
-                            Icons.Default.Cast,
-                            contentDescription = "Cast to TV",
-                            tint = if (hasAvailableTvDisplays) MaterialTheme.colorScheme.primary else Color.White
-                        )
-                    }
                     IconButton(
                         onClick = onTogglePlayPause,
                         modifier = Modifier
@@ -1234,6 +1053,7 @@ private fun FullscreenVisualizerStage(
                         transitionEffect = config.lyricTransitionEffect,
                         onCycleFontSize = onCycleLyricFontSize,
                         onCycleTransitionEffect = onCycleLyricTransitionEffect,
+                        fontFamily = config.lyricFontFamily,
                         onLongClickBanner = {
                             onSetBigVisualizerLyrics(true)
                             bigLyricFeedback = "Big Lyrics: ${config.bigLyricAnimation.label}"

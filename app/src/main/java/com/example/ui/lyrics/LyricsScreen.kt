@@ -83,11 +83,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.BigLyricAnimation
 import com.example.model.BigLyricColorOption
+import com.example.model.LyricFontFamily
 import com.example.model.LyricFontSize
 import com.example.model.LyricTransitionEffect
 import com.example.model.LyricsUiState
 import com.example.model.PlaybackMetadata
 import com.example.ui.theme.JetBrainsMonoFontFamily
+import com.example.ui.theme.toComposeFontFamily
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -98,6 +100,7 @@ fun LyricsScreen(
     lyricsState: LyricsUiState,
     autoLyricsEnabled: Boolean,
     lyricFontSize: LyricFontSize = LyricFontSize.NORMAL,
+    lyricFontFamily: LyricFontFamily = LyricFontFamily.DEFAULT,
     lyricTransitionEffect: LyricTransitionEffect = LyricTransitionEffect.FLOW,
     showBigVisualizerLyrics: Boolean = false,
     bigLyricAnimation: BigLyricAnimation = BigLyricAnimation.FADE,
@@ -109,6 +112,7 @@ fun LyricsScreen(
     onCycleFontSize: () -> Unit = {},
     onCycleTransitionEffect: () -> Unit = {},
     onSelectFontSize: (LyricFontSize) -> Unit = {},
+    onSelectFontFamily: (LyricFontFamily) -> Unit = {},
     onSelectTransitionEffect: (LyricTransitionEffect) -> Unit = {},
     onSetBigVisualizerLyrics: (Boolean) -> Unit = {},
     onCycleBigLyricAnimation: () -> Unit = {},
@@ -124,11 +128,16 @@ fun LyricsScreen(
 
     var feedbackBanner by remember { mutableStateOf<String?>(null) }
     var skipFirstFont by remember { mutableStateOf(true) }
+    var skipFirstFamily by remember { mutableStateOf(true) }
     var skipFirstEffect by remember { mutableStateOf(true) }
 
     LaunchedEffect(lyricFontSize) {
         if (skipFirstFont) skipFirstFont = false
         else feedbackBanner = "Font Size: ${lyricFontSize.label}"
+    }
+    LaunchedEffect(lyricFontFamily) {
+        if (skipFirstFamily) skipFirstFamily = false
+        else feedbackBanner = "Font: ${lyricFontFamily.label}"
     }
     LaunchedEffect(lyricTransitionEffect) {
         if (skipFirstEffect) skipFirstEffect = false
@@ -162,6 +171,7 @@ fun LyricsScreen(
                 listState = listState,
                 isFullscreen = true,
                 lyricFontSize = lyricFontSize,
+                lyricFontFamily = lyricFontFamily,
                 lyricTransitionEffect = lyricTransitionEffect,
                 onCycleFontSize = onCycleFontSize,
                 onCycleTransitionEffect = onCycleTransitionEffect,
@@ -309,6 +319,12 @@ fun LyricsScreen(
                         modifier = Modifier.testTag("lyric_overlay_menu_chip")
                     )
                     FilterChip(
+                        selected = lyricFontFamily != LyricFontFamily.DEFAULT,
+                        onClick = { onSelectFontFamily(lyricFontFamily.next()) },
+                        label = { Text("Font Style: ${lyricFontFamily.label}") },
+                        modifier = Modifier.testTag("lyric_font_family_chip")
+                    )
+                    FilterChip(
                         selected = lyricFontSize != LyricFontSize.NORMAL,
                         onClick = onCycleFontSize,
                         label = { Text("Font: ${lyricFontSize.label}") },
@@ -337,6 +353,7 @@ fun LyricsScreen(
                     listState = listState,
                     isFullscreen = false,
                     lyricFontSize = lyricFontSize,
+                    lyricFontFamily = lyricFontFamily,
                     lyricTransitionEffect = lyricTransitionEffect,
                     onCycleFontSize = onCycleFontSize,
                     onCycleTransitionEffect = onCycleTransitionEffect,
@@ -374,12 +391,14 @@ fun LyricsScreen(
         ) {
             LyricsCustomizationSheet(
                 lyricFontSize = lyricFontSize,
+                lyricFontFamily = lyricFontFamily,
                 lyricTransitionEffect = lyricTransitionEffect,
                 showBigVisualizerLyrics = showBigVisualizerLyrics,
                 bigLyricAnimation = bigLyricAnimation,
                 bigLyricColor = bigLyricColor,
                 bigLyricTransparencyPercent = bigLyricTransparencyPercent,
                 onSelectFontSize = onSelectFontSize,
+                onSelectFontFamily = onSelectFontFamily,
                 onSelectTransitionEffect = onSelectTransitionEffect,
                 onSetBigVisualizerLyrics = onSetBigVisualizerLyrics,
                 onSelectBigLyricAnimation = onSelectBigLyricAnimation,
@@ -415,6 +434,7 @@ private fun LyricsListContent(
     listState: androidx.compose.foundation.lazy.LazyListState,
     isFullscreen: Boolean,
     lyricFontSize: LyricFontSize,
+    lyricFontFamily: LyricFontFamily,
     lyricTransitionEffect: LyricTransitionEffect,
     onCycleFontSize: () -> Unit,
     onCycleTransitionEffect: () -> Unit,
@@ -598,6 +618,7 @@ private fun LyricsListContent(
                                 text = line.text,
                                 style = if (isActive) {
                                     MaterialTheme.typography.titleLarge.copy(
+                                        fontFamily = lyricFontFamily.toComposeFontFamily(),
                                         fontSize = fontSp.sp,
                                         lineHeight = (fontSp * 1.32f).sp,
                                         fontWeight = FontWeight.Bold,
@@ -605,8 +626,10 @@ private fun LyricsListContent(
                                     )
                                 } else {
                                     MaterialTheme.typography.bodyLarge.copy(
+                                        fontFamily = lyricFontFamily.toComposeFontFamily(),
                                         fontSize = fontSp.sp,
                                         lineHeight = (fontSp * 1.32f).sp,
+                                        fontWeight = FontWeight.Bold,
                                         textDirection = if (lineIsRtl) TextDirection.Rtl else TextDirection.Content
                                     )
                                 },

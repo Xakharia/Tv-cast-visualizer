@@ -1,6 +1,6 @@
 {
-  "name": "Tv Visualizer Caster",
-  "description": "Real-time 29-style music visualizer, synchronized LRCLIB lyrics, TV secondary-display caster with OLED remote control, and Android Auto companion.",
+  "name": "MXM Vis",
+  "description": "Real-time 29-style music visualizer with synchronized LRCLIB lyrics, stereo peak and VU meters, and multi-source audio analysis.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
