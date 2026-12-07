@@ -172,9 +172,9 @@ fun CarDashboardScreen(
     var paletteBannerLabel by remember { mutableStateOf<String?>(null) }
     var bigLyricBannerLabel by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(config.animationSpeed, config.targetFps) {
-        val fps = config.targetFps.coerceIn(30, 120)
-        val intervalNs = (1_000_000_000L / fps).coerceAtLeast(8_000_000L)
+    LaunchedEffect(config.animationSpeed, config.targetFps, config.styleIndex) {
+        val fps = config.targetFps.coerceIn(30, 90)
+        val intervalNs = (1_000_000_000L / fps).coerceAtLeast(10_000_000L)
         var lastTickNs = 0L
         while (isActive) {
             withFrameNanos { frameTimeNanos ->
@@ -185,11 +185,15 @@ fun CarDashboardScreen(
                     val dtSec = ((frameTimeNanos - lastTickNs) / 1_000_000_000f).coerceIn(0.001f, 0.1f)
                     lastTickNs = frameTimeNanos
                     phaseState.floatValue += dtSec * config.animationSpeed
-                    renderedFrameState.value = smoothAudioFrame(
-                        current = renderedFrameState.value,
-                        target = latestFrame,
-                        dtSec = dtSec
-                    )
+                    renderedFrameState.value = if (config.activeStyle.isStereoMeter) {
+                        latestFrame
+                    } else {
+                        smoothAudioFrame(
+                            current = renderedFrameState.value,
+                            target = latestFrame,
+                            dtSec = dtSec
+                        )
+                    }
                 }
             }
         }

@@ -13,8 +13,8 @@ A real-time music visualizer and synchronized lyrics display for Android, built 
   - 3-column static thumbnail preview grid with one-tap favorite stars on the top-right of each tile
   - Filter by category or lock cycling to your favorite styles
 - **Fluid Motion & Frame Rates:**
-  - Frame-rate-independent temporal & spatial interpolation with rounded strokes, Bezier curves, and soft glow pass
-  - Selectable refresh rates: **30, 60, 90, or 120 FPS**
+  - Frame-rate-independent temporal & spatial interpolation with rounded strokes, Bezier curves, and soft glow pass for visualizers (while stereo LED/VU meters stay sharp-edged and unsmoothed for instantaneous level tracking)
+  - Selectable refresh rates: **30, 60, or 90 FPS**
 - **Synced & Styled Lyrics:**
   - Automatic time-synced lyrics via [LRCLIB](https://lrclib.net) with RTL/Farsi/Arabic support
   - **5 Bold Lyric Fonts:** Default (`Plus Jakarta Sans`), `Roboto`, `Modern Antiqua`, `Outfit`, and `Pixel` (`Pixelify Sans`)
@@ -40,7 +40,7 @@ A real-time music visualizer and synchronized lyrics display for Android, built 
 - **Viz:** Fullscreen-capable visualizer stage, gesture controls, stereo/artwork overlays, and playback bar
 - **Styles:** 3-column visual style selector, category chips, favorites lock, and visualizer tuning sliders
 - **Lyrics:** Search, view, and customize synced lyrics, fonts, sizes, and overlay animations
-- **Engine:** Frame rate (30/60/90/120 FPS), color palettes, app themes, and audio input sources
+- **Engine:** Frame rate (30/60/90 FPS), color palettes, app themes, and audio input sources
 
 ## Requirements
 

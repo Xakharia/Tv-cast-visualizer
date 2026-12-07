@@ -43,7 +43,14 @@ enum class VisualizerStyle(
     STEREO_LED_HORIZONTAL(22, "Stereo LED (Horizontal)", VisualizerCategory.RETRO, "Horizontal stereo blue LED meter with top 2 red peak LEDs"),
     ANALOG_STEREO_VU(23, "Analog Stereo VU", VisualizerCategory.RETRO, "Warm backlit twin analog level meters with swinging needles"),
     VFD_STEREO_VU(24, "Cyan VFD Stereo VU", VisualizerCategory.RETRO, "Cyan & red backlit VFD stereo VU meters (stacked in portrait, side-by-side in landscape)"),
-    GOLD_WATTS_VU(25, "Warm Watts Stereo VU", VisualizerCategory.RETRO, "Vintage golden-amber WATTS/dB stereo meters (stacked in portrait, side-by-side in landscape)")
+    GOLD_WATTS_VU(25, "Warm Watts Stereo VU", VisualizerCategory.RETRO, "Vintage golden-amber WATTS/dB stereo meters (stacked in portrait, side-by-side in landscape)");
+
+    val isStereoMeter: Boolean
+        get() = this == STEREO_LED_VERTICAL ||
+            this == STEREO_LED_HORIZONTAL ||
+            this == ANALOG_STEREO_VU ||
+            this == VFD_STEREO_VU ||
+            this == GOLD_WATTS_VU
 }
 
 enum class VisualizerColorScheme(val label: String) {
@@ -120,7 +127,7 @@ enum class BigLyricColorOption(val label: String, val argbHex: Long?) {
     fun next(): BigLyricColorOption = entries[(ordinal + 1) % entries.size]
 }
 
-val ALLOWED_FPS_OPTIONS = listOf(30, 60, 90, 120)
+val ALLOWED_FPS_OPTIONS = listOf(30, 60, 90)
 
 @Immutable
 data class VisualizerConfig(

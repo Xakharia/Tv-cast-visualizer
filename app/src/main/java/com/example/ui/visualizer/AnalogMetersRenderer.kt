@@ -213,7 +213,7 @@ private fun DrawScope.drawSingleVfdVuMeter(
         useCenter = false,
         topLeft = Offset(pivot.x - whiteBandOuterR, pivot.y - whiteBandOuterR),
         size = Size(whiteBandOuterR * 2f, whiteBandOuterR * 2f),
-        style = Stroke(width = whiteStroke, cap = StrokeCap.Round)
+        style = Stroke(width = whiteStroke)
     )
     drawArc(
         color = Color(0xFFEAF2F4),
@@ -222,7 +222,7 @@ private fun DrawScope.drawSingleVfdVuMeter(
         useCenter = false,
         topLeft = Offset(pivot.x - whiteBandInnerR, pivot.y - whiteBandInnerR),
         size = Size(whiteBandInnerR * 2f, whiteBandInnerR * 2f),
-        style = Stroke(width = whiteStroke, cap = StrokeCap.Round)
+        style = Stroke(width = whiteStroke)
     )
 
     // Red-orange solid band (0 to +3 dB) with subtle dark segment notches
@@ -234,7 +234,7 @@ private fun DrawScope.drawSingleVfdVuMeter(
         useCenter = false,
         topLeft = Offset(pivot.x - arcR * 0.99f, pivot.y - arcR * 0.99f),
         size = Size(arcR * 1.98f, arcR * 1.98f),
-        style = Stroke(width = redStroke, cap = StrokeCap.Round)
+        style = Stroke(width = redStroke)
     )
 
     // Top scale numbers: (-20, 10, 7, 5, 3, 2, 1, 0, 1, 2, 3) + '-' and '+'
@@ -555,7 +555,7 @@ private fun DrawScope.drawSingleGoldWattsMeter(
         useCenter = false,
         topLeft = Offset(pivot.x - arcR, pivot.y - arcR),
         size = Size(arcR * 2f, arcR * 2f),
-        style = Stroke(width = (arcR * 0.025f).coerceIn(2f, 5f), cap = StrokeCap.Round)
+        style = Stroke(width = (arcR * 0.025f).coerceIn(2f, 5f))
     )
     drawArc(
         color = redAccent,
@@ -564,7 +564,7 @@ private fun DrawScope.drawSingleGoldWattsMeter(
         useCenter = false,
         topLeft = Offset(pivot.x - arcR * 0.985f, pivot.y - arcR * 0.985f),
         size = Size(arcR * 1.97f, arcR * 1.97f),
-        style = Stroke(width = (arcR * 0.032f).coerceIn(3f, 6f), cap = StrokeCap.Round)
+        style = Stroke(width = (arcR * 0.032f).coerceIn(3f, 6f))
     )
 
     // Inner thin black dB arc
@@ -576,7 +576,7 @@ private fun DrawScope.drawSingleGoldWattsMeter(
         useCenter = false,
         topLeft = Offset(pivot.x - innerR, pivot.y - innerR),
         size = Size(innerR * 2f, innerR * 2f),
-        style = Stroke(width = (arcR * 0.011f).coerceIn(1.1f, 2.2f), cap = StrokeCap.Round)
+        style = Stroke(width = (arcR * 0.011f).coerceIn(1.1f, 2.2f))
     )
 
     // Outer WATTS ticks & labels: 0.01, 0.1, 0.5, 1, 2, 5, 10, 50, 100

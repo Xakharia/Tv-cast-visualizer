@@ -98,11 +98,17 @@ fun VisualizerCanvas(
                 )
             }
         }
-        val crispSoftBlur = (0.8f + glow * 1.1f).dp
-        Canvas(
-            modifier = Modifier
+        val isStereo = config.activeStyle.isStereoMeter
+        val mainCanvasModifier = if (isStereo) {
+            Modifier.fillMaxSize()
+        } else {
+            val crispSoftBlur = (0.8f + glow * 1.1f).dp
+            Modifier
                 .fillMaxSize()
                 .blur(radius = crispSoftBlur, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+        }
+        Canvas(
+            modifier = mainCanvasModifier
         ) {
             renderVisualizerFrame(
                 frame = frameProvider(),
@@ -119,8 +125,9 @@ fun VisualizerCanvas(
 }
 
 /**
- * Frame-rate-independent temporal & spatial smoother so bars, curves, particles, and needles
- * glide fluidly across 30/60/90/120 FPS without stepping or harsh jitter.
+ * Frame-rate-independent temporal & spatial smoother so bars, curves, and particles
+ * glide fluidly across 30/60/90 FPS without stepping or harsh jitter.
+ * Stereo channel metrics pass through unsmoothed for immediate peak/VU response.
  */
 fun smoothAudioFrame(
     current: AudioAnalysisFrame,
@@ -133,8 +140,6 @@ fun smoothAudioFrame(
     val waveRate = 1f - exp(-22f * dt)
     val metricAttack = 1f - exp(-26f * dt)
     val metricRelease = 1f - exp(-12f * dt)
-    val stereoAttack = 1f - exp(-46f * dt)
-    val stereoRelease = 1f - exp(-34f * dt)
 
     val specSize = min(current.spectrum.size, target.spectrum.size)
     val nextSpec = FloatArray(target.spectrum.size) { i ->
@@ -170,11 +175,6 @@ fun smoothAudioFrame(
         return c + (t - c) * a
     }
 
-    val nextLeft = smoothScalar(current.leftLevel, target.leftLevel, stereoAttack, stereoRelease).coerceIn(0f, 1f)
-    val nextRight = smoothScalar(current.rightLevel, target.rightLevel, stereoAttack, stereoRelease).coerceIn(0f, 1f)
-    val nextLeftRms = smoothScalar(current.leftRmsLevel, target.leftRmsLevel, stereoAttack, stereoRelease).coerceIn(0f, 1f)
-    val nextRightRms = smoothScalar(current.rightRmsLevel, target.rightRmsLevel, stereoAttack, stereoRelease).coerceIn(0f, 1f)
-
     return target.copy(
         spectrum = nextSpec,
         waveform = nextWave,
@@ -182,15 +182,7 @@ fun smoothAudioFrame(
         mid = smoothScalar(current.mid, target.mid, metricAttack, metricRelease).coerceIn(0f, 1f),
         treble = smoothScalar(current.treble, target.treble, metricAttack, metricRelease).coerceIn(0f, 1f),
         rms = smoothScalar(current.rms, target.rms, metricAttack, metricRelease).coerceIn(0f, 1f),
-        beatIntensity = smoothScalar(current.beatIntensity, target.beatIntensity, metricAttack, 1f - exp(-9f * dt)).coerceIn(0f, 1f),
-        leftLevel = nextLeft,
-        rightLevel = nextRight,
-        leftDb = smoothScalar(current.leftDb, target.leftDb, stereoAttack, stereoRelease).coerceIn(-60f, 0f),
-        rightDb = smoothScalar(current.rightDb, target.rightDb, stereoAttack, stereoRelease).coerceIn(-60f, 0f),
-        leftRmsLevel = nextLeftRms,
-        rightRmsLevel = nextRightRms,
-        leftRmsDb = smoothScalar(current.leftRmsDb, target.leftRmsDb, stereoAttack, stereoRelease).coerceIn(-60f, 0f),
-        rightRmsDb = smoothScalar(current.rightRmsDb, target.rightRmsDb, stereoAttack, stereoRelease).coerceIn(-60f, 0f)
+        beatIntensity = smoothScalar(current.beatIntensity, target.beatIntensity, metricAttack, 1f - exp(-9f * dt)).coerceIn(0f, 1f)
     )
 }
 

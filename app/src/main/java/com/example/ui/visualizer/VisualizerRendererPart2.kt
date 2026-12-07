@@ -567,7 +567,7 @@ internal fun DrawScope.drawStereoLedVertical(
 
     val segGap = (meterHeight * 0.016f).coerceIn(3f, 8f)
     val segHeight = (meterHeight - segGap * (segCount - 1)) / segCount
-    val corner = CornerRadius(min(colWidth, segHeight) * 0.45f, min(colWidth, segHeight) * 0.45f)
+    val corner = CornerRadius(4f, 4f)
 
     val levels = floatArrayOf(stereo.left, stereo.right)
     val peakVals = floatArrayOf(stereo.leftPeak, stereo.rightPeak)
@@ -714,7 +714,7 @@ internal fun DrawScope.drawStereoLedHorizontal(
 
     val segGap = (meterWidth * 0.012f).coerceIn(3f, 8f)
     val segWidth = (meterWidth - segGap * (segCount - 1)) / segCount
-    val corner = CornerRadius(min(segWidth, rowHeight) * 0.45f, min(segWidth, rowHeight) * 0.45f)
+    val corner = CornerRadius(4f, 4f)
 
     val levels = floatArrayOf(stereo.left, stereo.right)
     val peakVals = floatArrayOf(stereo.leftPeak, stereo.rightPeak)

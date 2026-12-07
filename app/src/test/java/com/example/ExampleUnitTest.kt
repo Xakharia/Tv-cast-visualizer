@@ -53,7 +53,7 @@ class ExampleUnitTest {
 
     @Test
     fun fpsOptionsAndColorSchemesAreValid() {
-        assertEquals(listOf(30, 60, 90, 120), ALLOWED_FPS_OPTIONS)
+        assertEquals(listOf(30, 60, 90), ALLOWED_FPS_OPTIONS)
         assertEquals(60, VisualizerConfig().targetFps)
         assertEquals(VisualizerColorScheme.ALBUM_ART, VisualizerConfig().colorScheme)
         assertTrue(VisualizerConfig().glowBlur > 0.5f)
@@ -309,9 +309,9 @@ class ExampleUnitTest {
         assertTrue(smoothed.treble in 0.05f..0.5f)
         assertTrue(smoothed.rms in 0.05f..0.8f)
         assertTrue(smoothed.beatIntensity in 0.05f..0.95f)
-        // Stereo levels respond quickly on drop without jumping instantaneously to 0 in 1 frame
-        assertTrue(smoothed.leftLevel in 0.05f..0.6f)
-        assertTrue(smoothed.rightLevel in 0.05f..0.6f)
-        assertTrue(smoothed.leftDb in -59f..-3f)
+        // Stereo levels pass through unsmoothed for instant volume-change response
+        assertEquals(0f, smoothed.leftLevel, 0.0001f)
+        assertEquals(0f, smoothed.rightLevel, 0.0001f)
+        assertEquals(-60f, smoothed.leftDb, 0.0001f)
     }
 }
