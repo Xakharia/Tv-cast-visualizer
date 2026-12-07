@@ -18,6 +18,7 @@ import com.example.model.VisualizerStyle
 import com.example.service.MediaSessionBridge
 import com.example.ui.lyrics.containsRtlScript
 import com.example.ui.lyrics.resolveBigLyricColors
+import com.example.ui.visualizer.smoothAudioFrame
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
@@ -30,24 +31,24 @@ import kotlin.math.sin
 class ExampleUnitTest {
 
     @Test
-    fun visualizerCollectionHas29UniqueStylesAndFavoritesFilteringWorks() {
+    fun visualizerCollectionHas26UniqueStylesAndFavoritesFilteringWorks() {
         val styles = VisualizerStyle.entries
-        assertEquals(29, styles.size)
-        assertEquals(29, styles.map { it.index }.distinct().size)
-        assertEquals(VisualizerStyle.STEREO_LED_VERTICAL, styles[24])
-        assertEquals(VisualizerStyle.STEREO_LED_HORIZONTAL, styles[25])
-        assertEquals(VisualizerStyle.ANALOG_STEREO_VU, styles[26])
-        assertEquals(VisualizerStyle.VFD_STEREO_VU, styles[27])
-        assertEquals(VisualizerStyle.GOLD_WATTS_VU, styles[28])
+        assertEquals(26, styles.size)
+        assertEquals(26, styles.map { it.index }.distinct().size)
+        assertEquals(VisualizerStyle.STEREO_LED_VERTICAL, styles[21])
+        assertEquals(VisualizerStyle.STEREO_LED_HORIZONTAL, styles[22])
+        assertEquals(VisualizerStyle.ANALOG_STEREO_VU, styles[23])
+        assertEquals(VisualizerStyle.VFD_STEREO_VU, styles[24])
+        assertEquals(VisualizerStyle.GOLD_WATTS_VU, styles[25])
 
-        val cfgAll = VisualizerConfig(favoriteStyleIndices = setOf(2, 5, 28), favoritesOnlyMode = false)
-        assertEquals(29, cfgAll.displayableStyles().size)
+        val cfgAll = VisualizerConfig(favoriteStyleIndices = setOf(2, 5, 25), favoritesOnlyMode = false)
+        assertEquals(26, cfgAll.displayableStyles().size)
 
         val cfgFavOnly = cfgAll.copy(favoritesOnlyMode = true)
-        assertEquals(listOf(2, 5, 28), cfgFavOnly.displayableStyles().map { it.index })
+        assertEquals(listOf(2, 5, 25), cfgFavOnly.displayableStyles().map { it.index })
 
         val cfgEmptyFavFallback = VisualizerConfig(favoriteStyleIndices = emptySet(), favoritesOnlyMode = true)
-        assertEquals(29, cfgEmptyFavFallback.displayableStyles().size)
+        assertEquals(26, cfgEmptyFavFallback.displayableStyles().size)
     }
 
     @Test
@@ -252,13 +253,14 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun lyricFontFamiliesIncludeRobotoModernAntiquaAndOutfit() {
+    fun lyricFontFamiliesIncludeRobotoModernAntiquaOutfitAndPixel() {
         assertEquals(
             listOf(
                 LyricFontFamily.DEFAULT,
                 LyricFontFamily.ROBOTO,
                 LyricFontFamily.MODERN_ANTIQUA,
-                LyricFontFamily.OUTFIT
+                LyricFontFamily.OUTFIT,
+                LyricFontFamily.PIXEL
             ),
             LyricFontFamily.entries
         )
@@ -266,6 +268,50 @@ class ExampleUnitTest {
         assertEquals(LyricFontFamily.ROBOTO, LyricFontFamily.DEFAULT.next())
         assertEquals(LyricFontFamily.MODERN_ANTIQUA, LyricFontFamily.ROBOTO.next())
         assertEquals(LyricFontFamily.OUTFIT, LyricFontFamily.MODERN_ANTIQUA.next())
-        assertEquals(LyricFontFamily.DEFAULT, LyricFontFamily.OUTFIT.next())
+        assertEquals(LyricFontFamily.PIXEL, LyricFontFamily.OUTFIT.next())
+        assertEquals(LyricFontFamily.DEFAULT, LyricFontFamily.PIXEL.next())
+    }
+
+    @Test
+    fun smoothAudioFrameInterpolatesFluidlyWithinBounds() {
+        val current = AudioAnalysisFrame(
+            spectrum = FloatArray(64) { 0f },
+            waveform = FloatArray(128) { 0f },
+            bass = 0f,
+            mid = 0f,
+            treble = 0f,
+            rms = 0f,
+            beatIntensity = 0f,
+            leftLevel = 0.8f,
+            rightLevel = 0.8f,
+            leftDb = -2f,
+            rightDb = -2f
+        )
+        val target = AudioAnalysisFrame(
+            spectrum = FloatArray(64) { 1f },
+            waveform = FloatArray(128) { idx -> if (idx % 2 == 0) 0.9f else -0.9f },
+            bass = 1f,
+            mid = 0.7f,
+            treble = 0.5f,
+            rms = 0.8f,
+            beatIntensity = 1f,
+            leftLevel = 0f,
+            rightLevel = 0f,
+            leftDb = -60f,
+            rightDb = -60f
+        )
+
+        val smoothed = smoothAudioFrame(current, target, dtSec = 1f / 60f)
+        assertTrue(smoothed.spectrum.all { !it.isNaN() && it in 0.05f..0.95f })
+        assertTrue(smoothed.waveform.all { !it.isNaN() && it in -1f..1f })
+        assertTrue(smoothed.bass in 0.05f..0.95f)
+        assertTrue(smoothed.mid in 0.05f..0.7f)
+        assertTrue(smoothed.treble in 0.05f..0.5f)
+        assertTrue(smoothed.rms in 0.05f..0.8f)
+        assertTrue(smoothed.beatIntensity in 0.05f..0.95f)
+        // Stereo levels respond quickly on drop without jumping instantaneously to 0 in 1 frame
+        assertTrue(smoothed.leftLevel in 0.05f..0.6f)
+        assertTrue(smoothed.rightLevel in 0.05f..0.6f)
+        assertTrue(smoothed.leftDb in -59f..-3f)
     }
 }

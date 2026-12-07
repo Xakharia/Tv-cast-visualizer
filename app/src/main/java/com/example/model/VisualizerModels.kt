@@ -28,25 +28,22 @@ enum class VisualizerStyle(
     RIBBON_FLOW(7, "Harmonic Ribbons", VisualizerCategory.WAVEFORM, "Layered sine-modulated silk waves"),
     TERRAIN_GRID(8, "Synthwave Terrain", VisualizerCategory.WAVEFORM, "3D perspective horizon grid wave"),
     PARTICLE_CONSTELLATION(9, "Constellation", VisualizerCategory.PARTICLES, "Connected nodes reacting to beat transients"),
-    STARFIELD_WARP(10, "Starfield Warp", VisualizerCategory.PARTICLES, "Depth-accelerated star particles on bass hits"),
-    EMBER_VORTEX(11, "Ember Vortex", VisualizerCategory.PARTICLES, "Swirling orbital particles driven by mids"),
-    SACRED_MANDALA(12, "Sacred Mandala", VisualizerCategory.GEOMETRIC, "Rotating polygonal harmonic lattice"),
-    KALEIDOSCOPE(13, "Prism Kaleidoscope", VisualizerCategory.GEOMETRIC, "Symmetric crystalline shards pulsing to audio"),
-    HEX_MATRIX(14, "Hexagon Matrix", VisualizerCategory.GEOMETRIC, "Honeycomb audio-reactive cell grid"),
-    PSYCHEDELIC_PLASMA(15, "Chroma Plasma", VisualizerCategory.PSYCHEDELIC, "Organic interference rings and hue shifts"),
-    LAVA_AURORA(16, "Lava Aurora", VisualizerCategory.PSYCHEDELIC, "Fluid morphing chromatic energy fields"),
-    HYPNO_TUNNEL(17, "Hypno Tunnel", VisualizerCategory.PSYCHEDELIC, "Warped concentric depth rings zooming on beat"),
-    WINAMP_PEAK(18, "2000s Peak Meter", VisualizerCategory.RETRO, "Retro green-amber-red segmented VU analyzer"),
-    CRT_PHOSPHOR(19, "CRT Phosphor XY", VisualizerCategory.RETRO, "Vintage Lissajous phase & scanline scope"),
-    PIXEL_MATRIX(20, "Dot Matrix VU", VisualizerCategory.RETRO, "Retro 16x12 hardware LED matrix display"),
-    SOLAR_HALO(21, "Solar Halo", VisualizerCategory.RADIAL, "Luminous breathing aura expanding on bass"),
-    ORBITAL_GYRO(22, "Orbital Gyro", VisualizerCategory.RADIAL, "Tilted 3D gyroscopic rings per frequency band"),
-    AUTO_MINIMAL(23, "Auto Horizon", VisualizerCategory.RADIAL, "Low-distraction automotive pulse & horizon"),
-    STEREO_LED_VERTICAL(24, "Stereo LED (Vertical)", VisualizerCategory.RETRO, "Vertical stereo blue LED meter with top 2 red peak LEDs"),
-    STEREO_LED_HORIZONTAL(25, "Stereo LED (Horizontal)", VisualizerCategory.RETRO, "Horizontal stereo blue LED meter with top 2 red peak LEDs"),
-    ANALOG_STEREO_VU(26, "Analog Stereo VU", VisualizerCategory.RETRO, "Warm backlit twin analog level meters with swinging needles"),
-    VFD_STEREO_VU(27, "Cyan VFD Stereo VU", VisualizerCategory.RETRO, "Cyan & red backlit VFD stereo VU meters (stacked in portrait, side-by-side in landscape)"),
-    GOLD_WATTS_VU(28, "Warm Watts Stereo VU", VisualizerCategory.RETRO, "Vintage golden-amber WATTS/dB stereo meters (stacked in portrait, side-by-side in landscape)")
+    EMBER_VORTEX(10, "Ember Vortex", VisualizerCategory.PARTICLES, "Swirling orbital particles driven by mids"),
+    KALEIDOSCOPE(11, "Prism Kaleidoscope", VisualizerCategory.GEOMETRIC, "Symmetric crystalline shards pulsing to audio"),
+    HEX_MATRIX(12, "Hexagon Matrix", VisualizerCategory.GEOMETRIC, "Honeycomb audio-reactive cell grid"),
+    PSYCHEDELIC_PLASMA(13, "Chroma Plasma", VisualizerCategory.PSYCHEDELIC, "Organic interference rings and hue shifts"),
+    LAVA_AURORA(14, "Lava Aurora", VisualizerCategory.PSYCHEDELIC, "Fluid morphing chromatic energy fields"),
+    WINAMP_PEAK(15, "2000s Peak Meter", VisualizerCategory.RETRO, "Retro green-amber-red segmented VU analyzer"),
+    CRT_PHOSPHOR(16, "CRT Phosphor XY", VisualizerCategory.RETRO, "Vintage Lissajous phase & scanline scope"),
+    PIXEL_MATRIX(17, "Dot Matrix VU", VisualizerCategory.RETRO, "Retro 16x12 hardware LED matrix display"),
+    SOLAR_HALO(18, "Solar Halo", VisualizerCategory.RADIAL, "Luminous breathing aura expanding on bass"),
+    ORBITAL_GYRO(19, "Orbital Gyro", VisualizerCategory.RADIAL, "Tilted 3D gyroscopic rings per frequency band"),
+    AUTO_MINIMAL(20, "Auto Horizon", VisualizerCategory.RADIAL, "Low-distraction automotive pulse & horizon"),
+    STEREO_LED_VERTICAL(21, "Stereo LED (Vertical)", VisualizerCategory.RETRO, "Vertical stereo blue LED meter with top 2 red peak LEDs"),
+    STEREO_LED_HORIZONTAL(22, "Stereo LED (Horizontal)", VisualizerCategory.RETRO, "Horizontal stereo blue LED meter with top 2 red peak LEDs"),
+    ANALOG_STEREO_VU(23, "Analog Stereo VU", VisualizerCategory.RETRO, "Warm backlit twin analog level meters with swinging needles"),
+    VFD_STEREO_VU(24, "Cyan VFD Stereo VU", VisualizerCategory.RETRO, "Cyan & red backlit VFD stereo VU meters (stacked in portrait, side-by-side in landscape)"),
+    GOLD_WATTS_VU(25, "Warm Watts Stereo VU", VisualizerCategory.RETRO, "Vintage golden-amber WATTS/dB stereo meters (stacked in portrait, side-by-side in landscape)")
 }
 
 enum class VisualizerColorScheme(val label: String) {
@@ -71,7 +68,8 @@ enum class LyricFontFamily(val label: String) {
     DEFAULT("Default"),
     ROBOTO("Roboto"),
     MODERN_ANTIQUA("Modern Antiqua"),
-    OUTFIT("Outfit");
+    OUTFIT("Outfit"),
+    PIXEL("Pixel");
 
     fun next(): LyricFontFamily = entries[(ordinal + 1) % entries.size]
 }

@@ -1,5 +1,6 @@
 package com.example.ui.visualizer
 
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -7,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
@@ -18,36 +20,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
-
-internal fun DrawScope.drawSacredMandala(
-    spec: FloatArray,
-    palette: VisualizerPalette,
-    intensity: Float,
-    phase: Float,
-    beat: Float
-) {
-    val center = Offset(size.width / 2f, size.height / 2f)
-    val maxR = min(size.width, size.height) * 0.44f
-    val rings = 5
-    for (ring in 1..rings) {
-        val sides = 5 + ring
-        val rot = phase * (if (ring % 2 == 0) 0.5f else -0.4f)
-        val band = spec[(ring * 10).coerceIn(0, spec.lastIndex)] * intensity
-        val radius = maxR * (ring / rings.toFloat()) * (0.78f + band * 0.35f + beat * 0.08f)
-        val path = Path()
-        for (s in 0 until sides) {
-            val a = rot + (s.toFloat() / sides) * 2f * PI.toFloat()
-            val p = Offset(center.x + cos(a) * radius, center.y + sin(a) * radius)
-            if (s == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
-        }
-        path.close()
-        drawPath(
-            path,
-            color = lerp(palette.primary, palette.secondary, ring / rings.toFloat()),
-            style = Stroke(width = 2.5f + band * 3f)
-        )
-    }
-}
 
 internal fun DrawScope.drawKaleidoscope(
     spec: FloatArray,
@@ -69,14 +41,16 @@ internal fun DrawScope.drawKaleidoscope(
         val p2 = Offset(center.x + cos(a + spread) * r * 0.55f, center.y + sin(a + spread) * r * 0.55f)
         val path = Path().apply {
             moveTo(center.x, center.y)
-            lineTo(p1.x, p1.y)
-            lineTo(pTip.x, pTip.y)
-            lineTo(p2.x, p2.y)
+            quadraticTo(p1.x, p1.y, pTip.x, pTip.y)
+            quadraticTo(p2.x, p2.y, center.x, center.y)
             close()
         }
         val c = lerp(palette.primary, palette.tertiary, i.toFloat() / petals)
-        drawPath(path, color = c.copy(alpha = 0.35f))
-        drawPath(path, color = c, style = Stroke(width = 2f))
+        drawPath(
+            path,
+            brush = Brush.radialGradient(listOf(c.copy(alpha = 0.45f), c.copy(alpha = 0.12f)), center = center, radius = r.coerceAtLeast(12f))
+        )
+        drawPath(path, color = c.copy(alpha = 0.85f), style = Stroke(width = 2.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
 }
 
@@ -107,8 +81,8 @@ internal fun DrawScope.drawHexMatrix(
             }
             hexPath.close()
             val c = lerp(palette.secondary, palette.primary, mag)
-            drawPath(hexPath, color = c.copy(alpha = 0.18f + mag * 0.65f))
-            drawPath(hexPath, color = c, style = Stroke(width = 2f))
+            drawPath(hexPath, color = c.copy(alpha = 0.16f + mag * 0.58f))
+            drawPath(hexPath, color = c.copy(alpha = 0.82f), style = Stroke(width = 2.2f, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }
@@ -157,46 +131,28 @@ internal fun DrawScope.drawLavaAurora(
         val path = Path()
         val yCenter = size.height * (0.25f + b * 0.13f)
         path.moveTo(0f, size.height)
+        var prevX = 0f
+        var prevY = yCenter
         for (i in 0..32) {
             val t = i / 32f
             val x = t * size.width
             val mag = spec[(b * 10 + i / 3) % spec.size] * intensity
             val y = yCenter + sin(t * 5f + phase * (0.8f + b * 0.2f)) * (35f + mag * 75f + rms * 25f)
-            path.lineTo(x, y)
+            if (i == 0) {
+                path.lineTo(x, y)
+            } else {
+                path.quadraticTo(prevX, prevY, (prevX + x) * 0.5f, (prevY + y) * 0.5f)
+            }
+            prevX = x
+            prevY = y
         }
+        path.lineTo(size.width, prevY)
         path.lineTo(size.width, size.height)
         path.close()
         val c = lerp(palette.primary, palette.tertiary, b / bands.toFloat())
         drawPath(
             path,
-            brush = Brush.verticalGradient(listOf(c.copy(alpha = 0.45f), Color.Transparent))
-        )
-    }
-}
-
-internal fun DrawScope.drawHypnoTunnel(
-    spec: FloatArray,
-    palette: VisualizerPalette,
-    intensity: Float,
-    phase: Float,
-    beat: Float
-) {
-    val center = Offset(size.width / 2f, size.height / 2f)
-    val maxR = min(size.width, size.height) * 0.52f
-    val rings = 14
-    for (i in 0 until rings) {
-        val prog = ((i / rings.toFloat()) + (phase * 0.25f)) % 1f
-        val r = prog * maxR
-        val warp = spec[(i * 4) % spec.size] * intensity * 12f
-        val offset = Offset(
-            center.x + cos(phase + i * 0.4f) * (10f + beat * 14f),
-            center.y + sin(phase * 1.2f + i * 0.4f) * (10f + beat * 14f)
-        )
-        drawCircle(
-            color = lerp(palette.secondary, palette.primary, prog).copy(alpha = (1f - prog) * 0.9f),
-            radius = (r + warp).coerceAtLeast(2f),
-            center = offset,
-            style = Stroke(width = 2.5f + prog * 4f)
+            brush = Brush.verticalGradient(listOf(c.copy(alpha = 0.44f), Color.Transparent))
         )
     }
 }
@@ -215,6 +171,7 @@ internal fun DrawScope.drawWinampPeak(
     val totalH = size.height * 0.86f
     val segH = (totalH - gapY * segs) / segs
     val baseY = size.height * 0.93f
+    val pillRadius = CornerRadius(min(colW, segH) * 0.42f, min(colW, segH) * 0.42f)
 
     for (c in 0 until cols) {
         val bin = (c * spec.size) / cols
@@ -229,10 +186,11 @@ internal fun DrawScope.drawWinampPeak(
                 else -> Color(0xFF00E676)
             }
             val active = s < level || s == peakSeg
-            drawRect(
+            drawRoundRect(
                 color = if (active) segColor else segColor.copy(alpha = 0.1f),
                 topLeft = Offset(x, y),
-                size = Size(colW, segH)
+                size = Size(colW, segH),
+                cornerRadius = pillRadius
             )
         }
     }
@@ -248,6 +206,8 @@ internal fun DrawScope.drawCrtPhosphor(
     val scale = min(size.width, size.height) * 0.42f * intensity
     val path = Path()
     val half = waveform.size / 2
+    var prevPx = center.x
+    var prevPy = center.y
     for (i in 0 until half) {
         val xSample = waveform[i]
         val ySample = waveform[i + half]
@@ -255,14 +215,29 @@ internal fun DrawScope.drawCrtPhosphor(
         val rotY = xSample * sin(phase * 0.4f) + ySample * cos(phase * 0.4f)
         val px = center.x + rotX * scale
         val py = center.y + rotY * scale
-        if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+        if (i == 0) {
+            path.moveTo(px, py)
+        } else {
+            path.quadraticTo(prevPx, prevPy, (prevPx + px) * 0.5f, (prevPy + py) * 0.5f)
+        }
+        prevPx = px
+        prevPy = py
     }
-    drawPath(path, color = Color(0xFF00FF66).copy(alpha = 0.35f), style = Stroke(width = 8f))
-    drawPath(path, color = Color(0xFFB9F6CA), style = Stroke(width = 2.5f))
-    // Scanline vignette
+    path.lineTo(prevPx, prevPy)
+    drawPath(
+        path,
+        color = Color(0xFF00FF66).copy(alpha = 0.36f),
+        style = Stroke(width = 9f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
+    drawPath(
+        path,
+        color = Color(0xFFB9F6CA),
+        style = Stroke(width = 3f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
+    // Soft scanline vignette
     var y = 0f
     while (y < size.height) {
-        drawLine(Color.Black.copy(alpha = 0.22f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5f)
+        drawLine(Color.Black.copy(alpha = 0.14f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.5f)
         y += 8f
     }
 }
@@ -276,7 +251,7 @@ internal fun DrawScope.drawPixelMatrix(
     val rows = 12
     val cellW = size.width / cols
     val cellH = size.height / rows
-    val radius = min(cellW, cellH) * 0.32f
+    val radius = min(cellW, cellH) * 0.34f
     for (c in 0 until cols) {
         val mag = (spec[(c * spec.size) / cols] * intensity).coerceIn(0f, 1f)
         val litRows = (mag * rows).toInt()
@@ -285,12 +260,25 @@ internal fun DrawScope.drawPixelMatrix(
             val lit = rowFromBottom < litRows
             val cx = (c + 0.5f) * cellW
             val cy = (r + 0.5f) * cellH
+            val dotCenter = Offset(cx, cy)
             val color = lerp(palette.primary, palette.secondary, rowFromBottom / rows.toFloat())
-            drawCircle(
-                color = if (lit) color else color.copy(alpha = 0.1f),
-                radius = radius,
-                center = Offset(cx, cy)
-            )
+            if (lit) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(palette.highlight.copy(alpha = 0.92f), color.copy(alpha = 0.72f), Color.Transparent),
+                        center = dotCenter,
+                        radius = radius * 1.35f
+                    ),
+                    radius = radius * 1.35f,
+                    center = dotCenter
+                )
+            } else {
+                drawCircle(
+                    color = color.copy(alpha = 0.08f),
+                    radius = radius,
+                    center = dotCenter
+                )
+            }
         }
     }
 }
@@ -308,24 +296,24 @@ internal fun DrawScope.drawSolarHalo(
     val baseR = dim * (0.2f + bass * 0.12f * intensity + beat * 0.05f)
     drawCircle(
         brush = Brush.radialGradient(
-            listOf(palette.primary.copy(alpha = 0.6f), palette.secondary.copy(alpha = 0.25f), Color.Transparent),
+            listOf(palette.primary.copy(alpha = 0.62f), palette.secondary.copy(alpha = 0.25f), Color.Transparent),
             center = center,
-            radius = baseR * 1.9f
+            radius = baseR * 2.0f
         ),
-        radius = baseR * 1.9f,
+        radius = baseR * 2.0f,
         center = center
     )
     drawCircle(
-        color = palette.highlight.copy(alpha = 0.85f),
+        color = palette.highlight.copy(alpha = 0.82f),
         radius = baseR,
         center = center,
-        style = Stroke(width = 4f + beat * 6f)
+        style = Stroke(width = 4.5f + beat * 6f, cap = StrokeCap.Round)
     )
     drawCircle(
-        color = palette.secondary.copy(alpha = 0.55f),
+        color = palette.secondary.copy(alpha = 0.52f),
         radius = baseR * (1.25f + 0.08f * sin(phase * 2f)),
         center = center,
-        style = Stroke(width = 2.5f)
+        style = Stroke(width = 3f, cap = StrokeCap.Round)
     )
 }
 
@@ -344,15 +332,19 @@ internal fun DrawScope.drawOrbitalGyro(
         val ry = rx * (0.35f + 0.3f * kotlin.math.abs(sin(phase * (0.7f + ring * 0.35f))))
         val rot = phase * (0.8f - ring * 0.4f)
         val path = Path()
-        for (i in 0..48) {
-            val t = (i / 48f) * 2f * PI.toFloat()
+        for (i in 0..64) {
+            val t = (i / 64f) * 2f * PI.toFloat()
             val lx = cos(t) * rx
             val ly = sin(t) * ry
             val px = center.x + lx * cos(rot) - ly * sin(rot)
             val py = center.y + lx * sin(rot) + ly * cos(rot)
             if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
         }
-        drawPath(path, color = colors[ring], style = Stroke(width = 3.5f + bands[ring] * 3f))
+        drawPath(
+            path,
+            color = colors[ring].copy(alpha = 0.90f),
+            style = Stroke(width = 3.8f + bands[ring] * 3f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
     }
 }
 
@@ -365,23 +357,38 @@ internal fun DrawScope.drawAutoMinimal(
     val midY = size.height * 0.55f
     val maxAmp = size.height * 0.25f * intensity
     val path = Path()
+    var prevX = 0f
+    var prevY = midY
     for (i in 0..48) {
         val t = i / 48f
         val x = t * size.width
         val env = sin(t * PI.toFloat())
         val specVal = frame.spectrum[(t * 63).toInt().coerceIn(0, 63)]
         val y = midY - specVal * maxAmp * env
-        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        if (i == 0) {
+            path.moveTo(x, y)
+        } else {
+            path.quadraticTo(prevX, prevY, (prevX + x) * 0.5f, (prevY + y) * 0.5f)
+        }
+        prevX = x
+        prevY = y
     }
+    path.lineTo(prevX, prevY)
     drawPath(
         path,
         brush = Brush.horizontalGradient(listOf(palette.primary, palette.highlight, palette.secondary)),
-        style = Stroke(width = 5f + frame.beatIntensity * 3f, cap = StrokeCap.Round)
+        style = Stroke(width = 5.5f + frame.beatIntensity * 3f, cap = StrokeCap.Round, join = StrokeJoin.Round)
     )
+    val orbCenter = Offset(size.width * 0.5f, midY)
+    val orbR = min(size.width, size.height) * (0.18f + frame.beatIntensity * 0.06f)
     drawCircle(
-        color = palette.primary.copy(alpha = 0.22f + frame.bass * 0.35f),
-        radius = min(size.width, size.height) * (0.14f + frame.beatIntensity * 0.05f),
-        center = Offset(size.width * 0.5f, midY)
+        brush = Brush.radialGradient(
+            listOf(palette.primary.copy(alpha = 0.28f + frame.bass * 0.35f), Color.Transparent),
+            center = orbCenter,
+            radius = orbR
+        ),
+        radius = orbR,
+        center = orbCenter
     )
 }
 
@@ -560,7 +567,7 @@ internal fun DrawScope.drawStereoLedVertical(
 
     val segGap = (meterHeight * 0.016f).coerceIn(3f, 8f)
     val segHeight = (meterHeight - segGap * (segCount - 1)) / segCount
-    val corner = androidx.compose.ui.geometry.CornerRadius(4f, 4f)
+    val corner = CornerRadius(min(colWidth, segHeight) * 0.45f, min(colWidth, segHeight) * 0.45f)
 
     val levels = floatArrayOf(stereo.left, stereo.right)
     val peakVals = floatArrayOf(stereo.leftPeak, stereo.rightPeak)
@@ -601,13 +608,13 @@ internal fun DrawScope.drawStereoLedVertical(
                 color = Color(0xFF0B0E17).copy(alpha = 0.85f),
                 topLeft = Offset(x - 10f, meterTop - 10f),
                 size = Size(colWidth + 20f, meterHeight + 20f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f, 12f)
+                cornerRadius = CornerRadius(16f, 16f)
             )
             drawRoundRect(
                 color = Color(0xFF1F2A44),
                 topLeft = Offset(x - 10f, meterTop - 10f),
                 size = Size(colWidth + 20f, meterHeight + 20f),
-                cornerRadius = androidx.compose.ui.geometry.CornerRadius(12f, 12f),
+                cornerRadius = CornerRadius(16f, 16f),
                 style = Stroke(width = 1.5f)
             )
         }
@@ -707,7 +714,7 @@ internal fun DrawScope.drawStereoLedHorizontal(
 
     val segGap = (meterWidth * 0.012f).coerceIn(3f, 8f)
     val segWidth = (meterWidth - segGap * (segCount - 1)) / segCount
-    val corner = androidx.compose.ui.geometry.CornerRadius(4f, 4f)
+    val corner = CornerRadius(min(segWidth, rowHeight) * 0.45f, min(segWidth, rowHeight) * 0.45f)
 
     val levels = floatArrayOf(stereo.left, stereo.right)
     val peakVals = floatArrayOf(stereo.leftPeak, stereo.rightPeak)

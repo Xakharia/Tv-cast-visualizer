@@ -53,11 +53,20 @@ val OutfitFontFamily = FontFamily(
     Font(R.font.outfit, FontWeight.ExtraBold)
 )
 
+val PixelifySansFontFamily = FontFamily(
+    Font(R.font.pixelify_sans, FontWeight.Normal),
+    Font(R.font.pixelify_sans, FontWeight.Medium),
+    Font(R.font.pixelify_sans, FontWeight.SemiBold),
+    Font(R.font.pixelify_sans, FontWeight.Bold),
+    Font(R.font.pixelify_sans, FontWeight.ExtraBold)
+)
+
 fun LyricFontFamily.toComposeFontFamily(): FontFamily = when (this) {
     LyricFontFamily.DEFAULT -> PlusJakartaFontFamily
     LyricFontFamily.ROBOTO -> RobotoFontFamily
     LyricFontFamily.MODERN_ANTIQUA -> ModernAntiquaFontFamily
     LyricFontFamily.OUTFIT -> OutfitFontFamily
+    LyricFontFamily.PIXEL -> PixelifySansFontFamily
 }
 
 val AppTypography = Typography(

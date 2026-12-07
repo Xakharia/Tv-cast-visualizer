@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -29,6 +30,7 @@ import com.example.model.VisualizerConfig
 import com.example.model.VisualizerStyle
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -77,12 +79,12 @@ fun VisualizerCanvas(
     val albumImageBitmap = remember(albumBitmap) { albumBitmap?.asImageBitmap() }
     Box(modifier = modifier) {
         if (glow > 0.02f) {
-            val blurRadius = (8f + glow * 20f).dp
+            val blurRadius = (10f + glow * 22f).dp
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
                     .blur(radius = blurRadius, edgeTreatment = BlurredEdgeTreatment.Unbounded)
-                    .alpha(0.58f + glow * 0.37f)
+                    .alpha(0.62f + glow * 0.34f)
             ) {
                 renderVisualizerFrame(
                     frame = frameProvider(),
@@ -96,7 +98,12 @@ fun VisualizerCanvas(
                 )
             }
         }
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        val crispSoftBlur = (0.8f + glow * 1.1f).dp
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .blur(radius = crispSoftBlur, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+        ) {
             renderVisualizerFrame(
                 frame = frameProvider(),
                 config = config,
@@ -109,6 +116,82 @@ fun VisualizerCanvas(
             )
         }
     }
+}
+
+/**
+ * Frame-rate-independent temporal & spatial smoother so bars, curves, particles, and needles
+ * glide fluidly across 30/60/90/120 FPS without stepping or harsh jitter.
+ */
+fun smoothAudioFrame(
+    current: AudioAnalysisFrame,
+    target: AudioAnalysisFrame,
+    dtSec: Float
+): AudioAnalysisFrame {
+    val dt = dtSec.coerceIn(0.001f, 0.06f)
+    val attackSpec = 1f - exp(-24f * dt)
+    val releaseSpec = 1f - exp(-10.5f * dt)
+    val waveRate = 1f - exp(-22f * dt)
+    val metricAttack = 1f - exp(-26f * dt)
+    val metricRelease = 1f - exp(-12f * dt)
+    val stereoAttack = 1f - exp(-46f * dt)
+    val stereoRelease = 1f - exp(-34f * dt)
+
+    val specSize = min(current.spectrum.size, target.spectrum.size)
+    val nextSpec = FloatArray(target.spectrum.size) { i ->
+        val t = target.spectrum[i]
+        if (i >= specSize) t else {
+            val c = current.spectrum[i]
+            val a = if (t >= c) attackSpec else releaseSpec
+            (c + (t - c) * a).coerceIn(0f, 1f)
+        }
+    }
+
+    val waveSize = min(current.waveform.size, target.waveform.size)
+    val blendedWave = FloatArray(target.waveform.size) { i ->
+        val t = target.waveform[i]
+        if (i >= waveSize) t else {
+            val c = current.waveform[i]
+            c + (t - c) * waveRate
+        }
+    }
+    // Gentle 3-tap spatial smoothing keeps waveforms silk-smooth without sharp sawtooth corners
+    val nextWave = FloatArray(blendedWave.size) { i ->
+        if (blendedWave.size < 3) blendedWave[i]
+        else {
+            val prev = blendedWave[(i - 1).coerceAtLeast(0)]
+            val curr = blendedWave[i]
+            val next = blendedWave[(i + 1).coerceAtMost(blendedWave.lastIndex)]
+            (prev * 0.20f + curr * 0.60f + next * 0.20f).coerceIn(-1f, 1f)
+        }
+    }
+
+    fun smoothScalar(c: Float, t: Float, atk: Float, rel: Float): Float {
+        val a = if (t >= c) atk else rel
+        return c + (t - c) * a
+    }
+
+    val nextLeft = smoothScalar(current.leftLevel, target.leftLevel, stereoAttack, stereoRelease).coerceIn(0f, 1f)
+    val nextRight = smoothScalar(current.rightLevel, target.rightLevel, stereoAttack, stereoRelease).coerceIn(0f, 1f)
+    val nextLeftRms = smoothScalar(current.leftRmsLevel, target.leftRmsLevel, stereoAttack, stereoRelease).coerceIn(0f, 1f)
+    val nextRightRms = smoothScalar(current.rightRmsLevel, target.rightRmsLevel, stereoAttack, stereoRelease).coerceIn(0f, 1f)
+
+    return target.copy(
+        spectrum = nextSpec,
+        waveform = nextWave,
+        bass = smoothScalar(current.bass, target.bass, metricAttack, metricRelease).coerceIn(0f, 1f),
+        mid = smoothScalar(current.mid, target.mid, metricAttack, metricRelease).coerceIn(0f, 1f),
+        treble = smoothScalar(current.treble, target.treble, metricAttack, metricRelease).coerceIn(0f, 1f),
+        rms = smoothScalar(current.rms, target.rms, metricAttack, metricRelease).coerceIn(0f, 1f),
+        beatIntensity = smoothScalar(current.beatIntensity, target.beatIntensity, metricAttack, 1f - exp(-9f * dt)).coerceIn(0f, 1f),
+        leftLevel = nextLeft,
+        rightLevel = nextRight,
+        leftDb = smoothScalar(current.leftDb, target.leftDb, stereoAttack, stereoRelease).coerceIn(-60f, 0f),
+        rightDb = smoothScalar(current.rightDb, target.rightDb, stereoAttack, stereoRelease).coerceIn(-60f, 0f),
+        leftRmsLevel = nextLeftRms,
+        rightRmsLevel = nextRightRms,
+        leftRmsDb = smoothScalar(current.leftRmsDb, target.leftRmsDb, stereoAttack, stereoRelease).coerceIn(-60f, 0f),
+        rightRmsDb = smoothScalar(current.rightRmsDb, target.rightRmsDb, stereoAttack, stereoRelease).coerceIn(-60f, 0f)
+    )
 }
 
 fun resolveVisualizerPalette(
@@ -364,14 +447,11 @@ fun DrawScope.renderVisualizerFrame(
         VisualizerStyle.RIBBON_FLOW -> drawRibbonFlow(spec, frame.waveform, palette, intensity, phase)
         VisualizerStyle.TERRAIN_GRID -> drawTerrainGrid(spec, palette, intensity, phase, frame.beatIntensity)
         VisualizerStyle.PARTICLE_CONSTELLATION -> drawParticleConstellation(spec, palette, intensity, phase, frame.beatIntensity)
-        VisualizerStyle.STARFIELD_WARP -> drawStarfieldWarp(spec, palette, intensity, phase, frame.bass, frame.beatIntensity)
         VisualizerStyle.EMBER_VORTEX -> drawEmberVortex(spec, palette, intensity, phase, frame.mid)
-        VisualizerStyle.SACRED_MANDALA -> drawSacredMandala(spec, palette, intensity, phase, frame.beatIntensity)
         VisualizerStyle.KALEIDOSCOPE -> drawKaleidoscope(spec, palette, intensity, phase, frame.rms)
         VisualizerStyle.HEX_MATRIX -> drawHexMatrix(spec, palette, intensity, phase)
         VisualizerStyle.PSYCHEDELIC_PLASMA -> drawPsychedelicPlasma(spec, palette, intensity, phase, frame.bass)
         VisualizerStyle.LAVA_AURORA -> drawLavaAurora(spec, palette, intensity, phase, frame.rms)
-        VisualizerStyle.HYPNO_TUNNEL -> drawHypnoTunnel(spec, palette, intensity, phase, frame.beatIntensity)
         VisualizerStyle.WINAMP_PEAK -> drawWinampPeak(spec, peaks, palette, intensity)
         VisualizerStyle.CRT_PHOSPHOR -> drawCrtPhosphor(frame.waveform, palette, intensity, phase)
         VisualizerStyle.PIXEL_MATRIX -> drawPixelMatrix(spec, palette, intensity)
@@ -436,20 +516,25 @@ private fun DrawScope.drawClassicBars(
 
         drawRoundRect(
             brush = Brush.verticalGradient(
-                listOf(palette.highlight, palette.primary, palette.secondary),
+                listOf(
+                    palette.highlight.copy(alpha = 0.92f),
+                    palette.primary,
+                    palette.secondary.copy(alpha = 0.72f)
+                ),
                 startY = topY,
                 endY = bottomY
             ),
             topLeft = Offset(x, topY),
             size = Size(barW, barH),
-            cornerRadius = CornerRadius(barW * 0.35f, barW * 0.35f)
+            cornerRadius = CornerRadius(barW * 0.5f, barW * 0.5f)
         )
 
         val peakY = bottomY - (peaks[bin].coerceIn(0.02f, 1f) * maxH)
-        drawRect(
-            color = palette.highlight,
-            topLeft = Offset(x, peakY - 3f),
-            size = Size(barW, 3f)
+        drawRoundRect(
+            color = palette.highlight.copy(alpha = 0.88f),
+            topLeft = Offset(x, peakY - 3.5f),
+            size = Size(barW, 3.5f),
+            cornerRadius = CornerRadius(barW * 0.5f, barW * 0.5f)
         )
     }
 }
@@ -471,17 +556,22 @@ private fun DrawScope.drawMirrorSpectrum(
         val x = i * step + (step - barW) * 0.5f
         val c = lerp(palette.primary, palette.secondary, i.toFloat() / bars)
         drawRoundRect(
-            color = c,
+            brush = Brush.verticalGradient(
+                listOf(c.copy(alpha = 0.72f), c, c.copy(alpha = 0.72f)),
+                startY = midY - halfH,
+                endY = midY + halfH
+            ),
             topLeft = Offset(x, midY - halfH),
             size = Size(barW, halfH * 2f),
             cornerRadius = CornerRadius(barW * 0.5f)
         )
     }
     drawLine(
-        color = palette.highlight.copy(alpha = 0.35f + beat * 0.45f),
+        color = palette.highlight.copy(alpha = 0.30f + beat * 0.42f),
         start = Offset(0f, midY),
         end = Offset(size.width, midY),
-        strokeWidth = 2f + beat * 3f
+        strokeWidth = 2.5f + beat * 3f,
+        cap = StrokeCap.Round
     )
 }
 
@@ -518,13 +608,13 @@ private fun DrawScope.drawLiquidContour(
     drawPath(
         path = fillPath,
         brush = Brush.verticalGradient(
-            listOf(palette.primary.copy(alpha = 0.48f), palette.secondary.copy(alpha = 0.08f))
+            listOf(palette.primary.copy(alpha = 0.46f), palette.secondary.copy(alpha = 0.04f))
         )
     )
     drawPath(
         path = path,
         brush = Brush.horizontalGradient(listOf(palette.primary, palette.secondary, palette.tertiary)),
-        style = Stroke(width = 5f, cap = StrokeCap.Round)
+        style = Stroke(width = 5.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
     )
 }
 
@@ -546,13 +636,22 @@ private fun DrawScope.drawCircularSpectrum(
         val p1 = Offset(center.x + cos(angle) * baseR, center.y + sin(angle) * baseR)
         val p2 = Offset(center.x + cos(angle) * rOut, center.y + sin(angle) * rOut)
         val c = lerp(palette.primary, palette.secondary, i.toFloat() / count)
-        drawLine(c, p1, p2, strokeWidth = 5f, cap = StrokeCap.Round)
+        drawLine(c, p1, p2, strokeWidth = 5.5f, cap = StrokeCap.Round)
     }
     drawCircle(
-        color = palette.highlight.copy(alpha = 0.25f + beat * 0.4f),
+        brush = Brush.radialGradient(
+            listOf(palette.primary.copy(alpha = 0.16f + beat * 0.18f), Color.Transparent),
+            center = center,
+            radius = baseR * 1.15f
+        ),
+        radius = baseR * 1.15f,
+        center = center
+    )
+    drawCircle(
+        color = palette.highlight.copy(alpha = 0.28f + beat * 0.35f),
         radius = baseR * 0.85f,
         center = center,
-        style = Stroke(width = 3f)
+        style = Stroke(width = 3.5f, cap = StrokeCap.Round)
     )
 }
 
@@ -576,17 +675,17 @@ private fun DrawScope.drawDualRing(
         val trebMag = (spec[32 + (i % 32)] * intensity).coerceIn(0.04f, 1f) * dim * 0.14f
 
         drawLine(
-            color = palette.primary,
+            color = palette.primary.copy(alpha = 0.90f),
             start = Offset(center.x + cos(a1) * innerR, center.y + sin(a1) * innerR),
             end = Offset(center.x + cos(a1) * (innerR + bassMag), center.y + sin(a1) * (innerR + bassMag)),
-            strokeWidth = 4.5f,
+            strokeWidth = 5f,
             cap = StrokeCap.Round
         )
         drawLine(
-            color = palette.secondary,
+            color = palette.secondary.copy(alpha = 0.90f),
             start = Offset(center.x + cos(a2) * outerR, center.y + sin(a2) * outerR),
             end = Offset(center.x + cos(a2) * (outerR + trebMag), center.y + sin(a2) * (outerR + trebMag)),
-            strokeWidth = 3.5f,
+            strokeWidth = 4f,
             cap = StrokeCap.Round
         )
     }
@@ -606,9 +705,9 @@ private fun DrawScope.drawRadialSunburst(
         brush = Brush.radialGradient(
             listOf(palette.primary.copy(alpha = 0.45f + beat * 0.4f), Color.Transparent),
             center = center,
-            radius = maxR * 0.7f
+            radius = maxR * 0.78f
         ),
-        radius = maxR * 0.7f,
+        radius = maxR * 0.78f,
         center = center
     )
     for (i in 0 until rays) {
@@ -623,7 +722,7 @@ private fun DrawScope.drawRadialSunburst(
             ),
             start = center,
             end = Offset(center.x + cos(ang) * r, center.y + sin(ang) * r),
-            strokeWidth = 3f + mag * 5f,
+            strokeWidth = 3.5f + mag * 5f,
             cap = StrokeCap.Round
         )
     }
@@ -635,27 +734,40 @@ private fun DrawScope.drawOscilloscope(
     intensity: Float,
     beat: Float
 ) {
+    if (waveform.isEmpty()) return
     val midY = size.height / 2f
     val amp = size.height * 0.36f * intensity
     val pathMain = Path()
     val pathEcho = Path()
-    for (i in waveform.indices) {
+    var prevX = 0f
+    var prevY = midY + waveform[0] * amp
+    var prevYEcho = midY + waveform[0] * amp * 0.55f
+    pathMain.moveTo(prevX, prevY)
+    pathEcho.moveTo(prevX, prevYEcho)
+
+    for (i in 1 until waveform.size) {
         val x = (i.toFloat() / (waveform.size - 1).coerceAtLeast(1)) * size.width
         val y = midY + waveform[i] * amp
         val yEcho = midY + waveform[i] * amp * 0.55f
-        if (i == 0) {
-            pathMain.moveTo(x, y)
-            pathEcho.moveTo(x, yEcho)
-        } else {
-            pathMain.lineTo(x, y)
-            pathEcho.lineTo(x, yEcho)
-        }
+        val midX = (prevX + x) * 0.5f
+        pathMain.quadraticTo(prevX, prevY, midX, (prevY + y) * 0.5f)
+        pathEcho.quadraticTo(prevX, prevYEcho, midX, (prevYEcho + yEcho) * 0.5f)
+        prevX = x
+        prevY = y
+        prevYEcho = yEcho
     }
-    drawPath(pathEcho, color = palette.secondary.copy(alpha = 0.5f), style = Stroke(width = 3f))
+    pathMain.lineTo(prevX, prevY)
+    pathEcho.lineTo(prevX, prevYEcho)
+
+    drawPath(
+        pathEcho,
+        color = palette.secondary.copy(alpha = 0.42f),
+        style = Stroke(width = 3.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
     drawPath(
         pathMain,
         brush = Brush.horizontalGradient(listOf(palette.primary, palette.highlight, palette.tertiary)),
-        style = Stroke(width = 4.5f + beat * 2.5f, cap = StrokeCap.Round)
+        style = Stroke(width = 5f + beat * 2.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
     )
 }
 
@@ -678,6 +790,8 @@ private fun DrawScope.drawRibbonFlow(
             else -> palette.highlight
         }.copy(alpha = 0.72f - l * 0.12f)
 
+        var prevX = 0f
+        var prevY = midY
         for (i in 0..64) {
             val t = i / 64f
             val x = t * size.width
@@ -685,9 +799,20 @@ private fun DrawScope.drawRibbonFlow(
             val env = sin(t * PI.toFloat())
             val y = midY + sin(t * 7f + phase * (1.5f + l * 0.4f) + l) * (size.height * 0.18f * (0.4f + bandEnergy)) * env +
                 wf * size.height * 0.14f * intensity
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            if (i == 0) {
+                path.moveTo(x, y)
+            } else {
+                path.quadraticTo(prevX, prevY, (prevX + x) * 0.5f, (prevY + y) * 0.5f)
+            }
+            prevX = x
+            prevY = y
         }
-        drawPath(path, color = color, style = Stroke(width = 4f - l * 0.5f, cap = StrokeCap.Round))
+        path.lineTo(prevX, prevY)
+        drawPath(
+            path,
+            color = color,
+            style = Stroke(width = 4.5f - l * 0.5f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
     }
 }
 
@@ -705,26 +830,40 @@ private fun DrawScope.drawTerrainGrid(
         val depth = (r.toFloat() / rows)
         val yBase = horizonY + depth * depth * (size.height - horizonY)
         val path = Path()
+        var prevX = 0f
+        var prevY = yBase
         for (c in 0..cols) {
             val nx = c.toFloat() / cols
             val perspectiveX = size.width * 0.5f + (nx - 0.5f) * size.width * (0.35f + depth * 0.9f)
             val mag = spec[((c + r * 3) % spec.size)] * intensity
             val elevation = mag * (45f * depth + 10f) * (1f + beat * 0.3f)
             val y = yBase - elevation
-            if (c == 0) path.moveTo(perspectiveX, y) else path.lineTo(perspectiveX, y)
+            if (c == 0) {
+                path.moveTo(perspectiveX, y)
+            } else {
+                path.quadraticTo(prevX, prevY, (prevX + perspectiveX) * 0.5f, (prevY + y) * 0.5f)
+            }
+            prevX = perspectiveX
+            prevY = y
         }
+        path.lineTo(prevX, prevY)
         drawPath(
             path,
-            color = lerp(palette.secondary, palette.primary, depth).copy(alpha = 0.4f + depth * 0.55f),
-            style = Stroke(width = 2f + depth * 2f)
+            color = lerp(palette.secondary, palette.primary, depth).copy(alpha = 0.42f + depth * 0.52f),
+            style = Stroke(width = 2.2f + depth * 2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
     }
-    // Sun disc
-    val sunR = min(size.width, size.height) * (0.12f + beat * 0.02f)
+    // Soft sun disc with outer bloom
+    val sunR = min(size.width, size.height) * (0.13f + beat * 0.02f)
+    val sunCenter = Offset(size.width * 0.5f, horizonY - sunR * 0.35f + sin(phase) * 3f)
     drawCircle(
-        brush = Brush.verticalGradient(listOf(palette.tertiary, palette.secondary)),
-        radius = sunR,
-        center = Offset(size.width * 0.5f, horizonY - sunR * 0.35f + sin(phase) * 3f)
+        brush = Brush.radialGradient(
+            listOf(palette.tertiary.copy(alpha = 0.85f), palette.secondary.copy(alpha = 0.38f), Color.Transparent),
+            center = sunCenter,
+            radius = sunR * 1.45f
+        ),
+        radius = sunR * 1.45f,
+        center = sunCenter
     )
 }
 
@@ -749,40 +888,20 @@ private fun DrawScope.drawParticleConstellation(
             val dy = pts[i].y - pts[j].y
             val dist = kotlin.math.sqrt(dx * dx + dy * dy)
             if (dist < maxDist) {
-                val alpha = (1f - dist / maxDist) * 0.65f
-                drawLine(palette.primary.copy(alpha = alpha), pts[i], pts[j], strokeWidth = 1.8f)
+                val alpha = (1f - dist / maxDist) * 0.58f
+                drawLine(palette.primary.copy(alpha = alpha), pts[i], pts[j], strokeWidth = 2f, cap = StrokeCap.Round)
             }
         }
-        val r = 4f + spec[(i * 2) % spec.size] * 10f * intensity
-        drawCircle(lerp(palette.primary, palette.secondary, i.toFloat() / count), r, pts[i])
-    }
-}
-
-private fun DrawScope.drawStarfieldWarp(
-    spec: FloatArray,
-    palette: VisualizerPalette,
-    intensity: Float,
-    phase: Float,
-    bass: Float,
-    beat: Float
-) {
-    val center = Offset(size.width / 2f, size.height / 2f)
-    val maxR = kotlin.math.hypot(size.width.toDouble(), size.height.toDouble()).toFloat() * 0.55f
-    val stars = 48
-    for (i in 0 until stars) {
-        val angle = (i * 2.39996f) + phase * 0.12f
-        val progress = ((phase * (0.45f + bass * 0.9f) + i / stars.toFloat()) % 1f)
-        val r = progress * progress * maxR
-        val rTail = ((progress - 0.08f - beat * 0.06f).coerceAtLeast(0f)).let { it * it * maxR }
-        val p1 = Offset(center.x + cos(angle) * rTail, center.y + sin(angle) * rTail)
-        val p2 = Offset(center.x + cos(angle) * r, center.y + sin(angle) * r)
-        val mag = spec[i % spec.size] * intensity
-        drawLine(
-            color = lerp(palette.secondary, palette.highlight, progress),
-            start = p1,
-            end = p2,
-            strokeWidth = 1.5f + progress * 4f + mag * 3f,
-            cap = StrokeCap.Round
+        val r = (5f + spec[(i * 2) % spec.size] * 12f * intensity).coerceAtLeast(3f)
+        val nodeColor = lerp(palette.primary, palette.secondary, i.toFloat() / count)
+        drawCircle(
+            brush = Brush.radialGradient(
+                listOf(palette.highlight.copy(alpha = 0.92f), nodeColor.copy(alpha = 0.55f), Color.Transparent),
+                center = pts[i],
+                radius = r * 1.45f
+            ),
+            radius = r * 1.45f,
+            center = pts[i]
         )
     }
 }
@@ -803,9 +922,15 @@ private fun DrawScope.drawEmberVortex(
         val mag = spec[i % spec.size] * intensity
         val r = maxR * (0.1f + t * 0.85f) + mag * 18f
         val pos = Offset(center.x + cos(angle) * r, center.y + sin(angle) * r)
+        val orbR = (4.5f + mag * 11f).coerceAtLeast(3f)
+        val c = lerp(palette.tertiary, palette.primary, t)
         drawCircle(
-            color = lerp(palette.tertiary, palette.primary, t),
-            radius = 3f + mag * 8f,
+            brush = Brush.radialGradient(
+                listOf(c.copy(alpha = 0.95f), c.copy(alpha = 0.40f), Color.Transparent),
+                center = pos,
+                radius = orbR * 1.45f
+            ),
+            radius = orbR * 1.45f,
             center = pos
         )
     }

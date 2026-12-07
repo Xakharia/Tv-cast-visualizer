@@ -85,6 +85,7 @@ import com.example.ui.lyrics.AnimatedLyricLineBanner
 import com.example.ui.lyrics.BigVisualizerLyricsOverlay
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.visualizer.VisualizerCanvas
+import com.example.ui.visualizer.smoothAudioFrame
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.abs
@@ -184,7 +185,11 @@ fun CarDashboardScreen(
                     val dtSec = ((frameTimeNanos - lastTickNs) / 1_000_000_000f).coerceIn(0.001f, 0.1f)
                     lastTickNs = frameTimeNanos
                     phaseState.floatValue += dtSec * config.animationSpeed
-                    renderedFrameState.value = latestFrame
+                    renderedFrameState.value = smoothAudioFrame(
+                        current = renderedFrameState.value,
+                        target = latestFrame,
+                        dtSec = dtSec
+                    )
                 }
             }
         }
