@@ -222,11 +222,11 @@ class SeekProgressBarRobolectricTest {
         assertEquals(LyricFontSize.NORMAL, fontSize)
         composeRule.onNodeWithTag("lyric_font_size_chip").assertTextContains("Font: Normal")
 
-        // Click and hold (long press) lyric line cycles Normal -> Fade -> Slide Right-to-Left -> Flow
+        // Click and hold (long press) lyric line cycles Normal -> Scroll Up -> Slide Right-to-Left -> Flow
         composeRule.onNodeWithTag("lyric_line_0").performTouchInput { longClick() }
         settle(200)
-        assertEquals(LyricTransitionEffect.FADE, effect)
-        composeRule.onNodeWithTag("lyric_effect_chip").assertTextContains("Effect: Fade")
+        assertEquals(LyricTransitionEffect.SCROLL_UP, effect)
+        composeRule.onNodeWithTag("lyric_effect_chip").assertTextContains("Effect: Scroll Up")
 
         composeRule.onNodeWithTag("lyric_line_0").performTouchInput { longClick() }
         settle(200)
@@ -505,7 +505,7 @@ class SeekProgressBarRobolectricTest {
             doubleClick(Offset(width * 0.5f, height * 0.5f))
         }
         settle(250)
-        assertEquals(BigLyricAnimation.EXPLOSION, config.bigLyricAnimation)
+        assertEquals(BigLyricAnimation.TOP_ZOOM_SCROLL, config.bigLyricAnimation)
 
         composeRule.onNodeWithTag("visualizer_touch_surface").performTouchInput {
             doubleClick(Offset(width * 0.5f, height * 0.5f))
@@ -528,7 +528,7 @@ class SeekProgressBarRobolectricTest {
     fun `lyrics menu sheet changes big animation color and transparency`() {
         composeRule.mainClock.autoAdvance = false
         var bigEnabled by mutableStateOf(false)
-        var bigAnim by mutableStateOf(BigLyricAnimation.FADE)
+        var bigAnim by mutableStateOf(BigLyricAnimation.SCROLL_UP)
         var bigColor by mutableStateOf(BigLyricColorOption.AUTO)
         var transparency by mutableStateOf(20)
 
@@ -630,12 +630,12 @@ class SeekProgressBarRobolectricTest {
 
     @Test
     @Config(qualifiers = "w800dp-h400dp-land")
-    fun `fade mode shows previous and next lyric lines on both banner and draggable big lyrics`() {
+    fun `scroll up mode shows previous and next lyric lines and top zoom shows old lyric below`() {
         composeRule.mainClock.autoAdvance = false
         var config by mutableStateOf(
             VisualizerConfig(
-                lyricTransitionEffect = LyricTransitionEffect.FADE,
-                bigLyricAnimation = BigLyricAnimation.FADE,
+                lyricTransitionEffect = LyricTransitionEffect.SCROLL_UP,
+                bigLyricAnimation = BigLyricAnimation.SCROLL_UP,
                 showBigVisualizerLyrics = false
             )
         )
@@ -695,19 +695,24 @@ class SeekProgressBarRobolectricTest {
         }
         settle(200)
 
-        // Small lyric banner in FADE mode shows faded previous & next lines
+        // Small lyric banner in SCROLL_UP mode shows faded previous & next lines
         composeRule.onNodeWithTag("lyric_banner_previous_line", useUnmergedTree = true)
             .assertTextContains("Previous faded line")
         composeRule.onNodeWithTag("lyric_banner_next_line", useUnmergedTree = true)
             .assertTextContains("Next upcoming line")
 
-        // Switch to Big Lyrics (still in FADE mode)
+        // Switch to Big Lyrics (still in SCROLL_UP mode)
         composeRule.onNodeWithTag("lyric_banner_interactive").performTouchInput { longClick() }
         settle(250)
         assertTrue(config.showBigVisualizerLyrics)
 
         composeRule.onNodeWithTag("big_lyric_previous_text").assertTextContains("Previous faded line")
         composeRule.onNodeWithTag("big_lyric_next_text").assertTextContains("Next upcoming line")
+
+        // Switch to TOP_ZOOM_SCROLL and confirm previous lyric shows zoomed-out below
+        config = config.copy(bigLyricAnimation = BigLyricAnimation.TOP_ZOOM_SCROLL)
+        settle(250)
+        composeRule.onNodeWithTag("big_lyric_zoomed_out_previous").assertTextContains("Previous faded line")
 
         // Drag Big Lyrics vertically and verify offset persists via callback
         composeRule.onNodeWithTag("big_lyric_draggable_container").performTouchInput {

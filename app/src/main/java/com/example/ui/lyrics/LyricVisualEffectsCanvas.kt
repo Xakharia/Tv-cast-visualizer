@@ -11,6 +11,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,11 +23,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import com.example.model.LyricVisualEffect
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -38,7 +44,9 @@ import kotlin.math.sin
 data class LyricEffectAppearance(
     val textColor: Color,
     val shadowColor: Color,
-    val shadowBlur: Float
+    val shadowBlur: Float,
+    val castTint: Color,
+    val castSecondaryTint: Color
 )
 
 fun resolveLyricEffectAppearance(
@@ -51,41 +59,148 @@ fun resolveLyricEffectAppearance(
         LyricVisualEffect.NONE -> LyricEffectAppearance(
             textColor = baseTextColor,
             shadowColor = baseShadowColor,
-            shadowBlur = 14f
+            shadowBlur = 14f,
+            castTint = baseShadowColor,
+            castSecondaryTint = baseShadowColor
         )
         LyricVisualEffect.FIRE -> LyricEffectAppearance(
-            textColor = if (isAutoColor) lerp(baseTextColor, Color(0xFFFFE082), 0.45f) else baseTextColor,
-            shadowColor = Color(0xFFFF5722).copy(alpha = 0.92f),
-            shadowBlur = 20f
+            textColor = if (isAutoColor) lerp(baseTextColor, Color(0xFFFFEE93), 0.48f) else baseTextColor,
+            shadowColor = Color(0xFFFF5722),
+            shadowBlur = 28f,
+            castTint = Color(0xFFFF6D00),
+            castSecondaryTint = Color(0xFFFFD54F)
         )
         LyricVisualEffect.WATER_DROP -> LyricEffectAppearance(
-            textColor = if (isAutoColor) lerp(baseTextColor, Color(0xFFB3E5FC), 0.36f) else baseTextColor,
-            shadowColor = Color(0xFF00B0FF).copy(alpha = 0.85f),
-            shadowBlur = 18f
+            textColor = if (isAutoColor) lerp(baseTextColor, Color(0xFFB3E5FC), 0.42f) else baseTextColor,
+            shadowColor = Color(0xFF00B0FF),
+            shadowBlur = 24f,
+            castTint = Color(0xFF00B0FF),
+            castSecondaryTint = Color(0xFF80D8FF)
         )
         LyricVisualEffect.FROZEN -> LyricEffectAppearance(
-            textColor = if (isAutoColor) lerp(baseTextColor, Color(0xFFE0F7FA), 0.52f) else baseTextColor,
-            shadowColor = Color(0xFF4DD0E1).copy(alpha = 0.90f),
-            shadowBlur = 20f
+            textColor = if (isAutoColor) lerp(baseTextColor, Color(0xFFE0F7FA), 0.58f) else baseTextColor,
+            shadowColor = Color(0xFF26C6DA),
+            shadowBlur = 26f,
+            castTint = Color(0xFF4DD0E1),
+            castSecondaryTint = Color(0xFFFFFFFF)
         )
         LyricVisualEffect.SMOKE -> LyricEffectAppearance(
-            textColor = if (isAutoColor) lerp(baseTextColor, Color(0xFFECEFF1), 0.32f) else baseTextColor,
-            shadowColor = Color(0xFF37474F).copy(alpha = 0.92f),
-            shadowBlur = 22f
+            textColor = if (isAutoColor) lerp(baseTextColor, Color(0xFFF5F7F8), 0.40f) else baseTextColor,
+            shadowColor = Color(0xFF90A4AE),
+            shadowBlur = 30f,
+            castTint = Color(0xFF78909C),
+            castSecondaryTint = Color(0xFFCFD8DC)
         )
         LyricVisualEffect.MIST -> LyricEffectAppearance(
-            textColor = if (isAutoColor) lerp(baseTextColor, Color(0xFFF5FAFF), 0.45f) else baseTextColor,
-            shadowColor = Color(0xFFB0BEC5).copy(alpha = 0.82f),
-            shadowBlur = 22f
+            textColor = if (isAutoColor) lerp(baseTextColor, Color(0xFFFFFFFF), 0.52f) else baseTextColor,
+            shadowColor = Color(0xFFE1F5FE),
+            shadowBlur = 32f,
+            castTint = Color(0xFFB0BEC5),
+            castSecondaryTint = Color(0xFFFFFFFF)
         )
     }
 }
 
 /**
- * Renders an atmospheric effect tightly localized around the active lyric text box:
- * - Fire burns/scorches briefly right under the letters while thin flames/sparks lick off the text.
+ * Casts an atmospheric silhouette shadow shaped identically to the lyric letters directly behind
+ * the foreground text so each effect radiates visually as a shadow of the typography itself.
+ */
+@Composable
+fun LyricCastShadowText(
+    text: String,
+    style: TextStyle,
+    effect: LyricVisualEffect,
+    appearance: LyricEffectAppearance,
+    maxLines: Int,
+    modifier: Modifier = Modifier,
+    alphaMultiplier: Float = 1f
+) {
+    if (effect == LyricVisualEffect.NONE || alphaMultiplier <= 0.01f) return
+
+    val infinite = rememberInfiniteTransition(label = "lyricCastShadow")
+    val phase by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "castPhase"
+    )
+
+    val wave = sin(phase * 2.0 * PI).toFloat()
+    val cosWave = cos(phase * 2.0 * PI).toFloat()
+
+    val (dx1, dy1, a1, blur1) = when (effect) {
+        LyricVisualEffect.FIRE -> Quad(wave * 2.5f, 7f - wave * 2.5f, 0.82f, 26f)
+        LyricVisualEffect.WATER_DROP -> Quad(wave * 1.8f, 9f + cosWave * 1.5f, 0.72f, 22f)
+        LyricVisualEffect.FROZEN -> Quad(0f, 6f, 0.80f, 24f)
+        LyricVisualEffect.SMOKE -> Quad(wave * 4.5f, -7f - cosWave * 2.5f, 0.72f, 30f)
+        LyricVisualEffect.MIST -> Quad(wave * 5.0f, -4f + cosWave * 2f, 0.68f, 34f)
+        LyricVisualEffect.NONE -> Quad(0f, 0f, 0f, 0f)
+    }
+
+    val (dx2, dy2, a2, blur2) = when (effect) {
+        LyricVisualEffect.FIRE -> Quad(-wave * 2f, -6f - cosWave * 2f, 0.56f, 34f)
+        LyricVisualEffect.WATER_DROP -> Quad(-wave * 1.5f, 13f, 0.42f, 28f)
+        LyricVisualEffect.FROZEN -> Quad(0f, -3f, 0.50f, 20f)
+        LyricVisualEffect.SMOKE -> Quad(-wave * 5.5f, -13f, 0.46f, 38f)
+        LyricVisualEffect.MIST -> Quad(-wave * 6.0f, 5f, 0.44f, 40f)
+        LyricVisualEffect.NONE -> Quad(0f, 0f, 0f, 0f)
+    }
+
+    // Secondary outer cast silhouette
+    Text(
+        text = text,
+        style = style.copy(
+            shadow = Shadow(
+                color = appearance.castSecondaryTint.copy(alpha = (a2 * alphaMultiplier).coerceIn(0f, 1f)),
+                offset = Offset(dx2, dy2),
+                blurRadius = blur2
+            )
+        ),
+        textAlign = TextAlign.Center,
+        color = appearance.castSecondaryTint.copy(alpha = (a2 * 0.72f * alphaMultiplier).coerceIn(0f, 1f)),
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.graphicsLayer {
+            translationX = dx2
+            translationY = dy2
+            if (effect == LyricVisualEffect.SMOKE || effect == LyricVisualEffect.MIST) {
+                scaleX = 1.03f
+                scaleY = 1.04f
+            }
+        }
+    )
+
+    // Primary crisp cast silhouette right behind the text
+    Text(
+        text = text,
+        style = style.copy(
+            shadow = Shadow(
+                color = appearance.castTint.copy(alpha = (a1 * alphaMultiplier).coerceIn(0f, 1f)),
+                offset = Offset(dx1, dy1),
+                blurRadius = blur1
+            )
+        ),
+        textAlign = TextAlign.Center,
+        color = appearance.castTint.copy(alpha = (a1 * 0.85f * alphaMultiplier).coerceIn(0f, 1f)),
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.graphicsLayer {
+            translationX = dx1
+            translationY = dy1
+        }
+    )
+}
+
+private data class Quad(val dx: Float, val dy: Float, val alpha: Float, val blur: Float)
+
+/**
+ * Renders a high-contrast atmospheric effect tightly localized around the active lyric text box:
+ * - Fire burns/scorches right under the letters while visible flames/sparks lick off the text.
  * - Frozen crystallizes/freezes the surface directly beneath the letters for a short burst.
- * - Water Drop sits the text over water, sending elliptical ripples outward beneath the letters.
+ * - Water Drop sits the text over water, sending crisp elliptical ripples outward beneath the letters.
  * - Smoke & Mist curl closely off the active text AND show the previous lyric's smoke/mist rising upward and fading out.
  */
 @Composable
@@ -103,7 +218,7 @@ fun LyricTextEffectAura(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (compact) 3200 else 3800, easing = LinearEasing),
+            animation = tween(durationMillis = if (compact) 2800 else 3400, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "lyricTextAuraPhase"
@@ -151,7 +266,7 @@ fun LyricTextEffectAura(
 }
 
 /**
- * Renders only a rising/fading trail for a departing previous lyric row in the synchronized list.
+ * Renders a clearly visible rising/fading trail for a departing previous lyric row in the synchronized list.
  */
 @Composable
 fun LyricDepartingTrailAura(
@@ -163,7 +278,7 @@ fun LyricDepartingTrailAura(
     val trail = remember(triggerKey) { Animatable(0f) }
     LaunchedEffect(triggerKey, effect) {
         trail.snapTo(0f)
-        trail.animateTo(1f, tween(durationMillis = 2200, easing = LinearOutSlowInEasing))
+        trail.animateTo(1f, tween(durationMillis = 2400, easing = LinearOutSlowInEasing))
     }
 
     Canvas(modifier = modifier.fillMaxSize()) {
@@ -172,18 +287,18 @@ fun LyricDepartingTrailAura(
         val w = size.width
         val h = size.height
         if (w <= 2f || h <= 2f) return@Canvas
-        val fade = (1f - p).pow(1.4f).coerceIn(0f, 1f)
-        val count = 6
+        val fade = (1f - p).pow(1.2f).coerceIn(0f, 1f)
+        val count = 7
         for (i in 0 until count) {
             val t = (i + 0.5f) / count
             val bell = sin(t * PI).toFloat().coerceIn(0f, 1f)
-            val cx = w * (0.20f + t * 0.60f) + sin(p * 4.5 + i * 1.4).toFloat() * (w * 0.03f)
-            val cy = h * (0.58f - p * 0.50f)
-            val r = (min(w, h) * 0.36f * (0.8f + p * 0.6f)).coerceAtLeast(8f)
-            val c = if (effect == LyricVisualEffect.SMOKE) Color(0xFF90A4AE) else Color(0xFFE1F5FE)
+            val cx = w * (0.18f + t * 0.64f) + sin(p * 4.5 + i * 1.4).toFloat() * (w * 0.03f)
+            val cy = h * (0.62f - p * 0.54f)
+            val r = (min(w, h) * 0.38f * (0.8f + p * 0.6f)).coerceAtLeast(8f)
+            val c = if (effect == LyricVisualEffect.SMOKE) Color(0xFFB0BEC5) else Color(0xFFE1F5FE)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(c.copy(alpha = 0.28f * fade * bell), Color.Transparent),
+                    colors = listOf(c.copy(alpha = 0.54f * fade * bell), Color.Transparent),
                     center = Offset(cx, cy),
                     radius = r
                 ),
@@ -207,20 +322,19 @@ private fun DrawScope.drawLocalizedFire(
 
     val cx = w * 0.5f
     val baseY = h * baselineFracY
-    // Intense surface burn right under the text when a line appears, cooling slightly afterward
-    val burnEnvelope = (1f - pulse * 0.48f).coerceIn(0.45f, 1f)
+    val burnEnvelope = (1f - pulse * 0.42f).coerceIn(0.55f, 1f)
     val flickerPulse = 0.90f + 0.10f * sin(phase * 2.0 * PI).toFloat()
 
-    // Tight elliptical scorched/burning bed directly beneath the letters
-    val scorchW = (w * 0.72f).coerceAtLeast(24f)
-    val scorchH = (h * (if (compact) 0.34f else 0.26f)).coerceAtLeast(10f)
+    // Vivid elliptical burning scorch bed directly beneath the letters
+    val scorchW = (w * 0.76f).coerceAtLeast(24f)
+    val scorchH = (h * (if (compact) 0.38f else 0.30f)).coerceAtLeast(10f)
     scale(scaleX = 1f, scaleY = scorchH / scorchW, pivot = Offset(cx, baseY + h * 0.08f)) {
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFFFFD54F).copy(alpha = 0.36f * burnEnvelope * flickerPulse),
-                    Color(0xFFFF5722).copy(alpha = 0.42f * burnEnvelope),
-                    Color(0xFFBF360C).copy(alpha = 0.22f * burnEnvelope),
+                    Color(0xFFFFF176).copy(alpha = 0.62f * burnEnvelope * flickerPulse),
+                    Color(0xFFFF6D00).copy(alpha = 0.68f * burnEnvelope),
+                    Color(0xFFDD2C00).copy(alpha = 0.38f * burnEnvelope),
                     Color.Transparent
                 ),
                 center = Offset(cx, baseY + h * 0.08f),
@@ -231,24 +345,24 @@ private fun DrawScope.drawLocalizedFire(
         )
     }
 
-    // Flame tongues rising straight off the lyric text width, tapering cleanly to zero near edges
-    val flames = if (compact) 8 else 11
+    // Bright flame tongues rising straight off the lyric text width
+    val flames = if (compact) 9 else 12
     for (i in 0 until flames) {
         val t = (i + 0.5f) / flames
         val bell = sin(t * PI).toFloat().coerceIn(0f, 1f)
         val localPhase = (phase * 1.4f + t * 0.85f) % 1f
         val sway = sin(phase * 2.0 * PI + i * 1.9).toFloat() * (w * 0.015f)
-        val fx = w * (0.16f + t * 0.68f) + sway
-        val fy = baseY - h * (0.04f + localPhase * (if (compact) 0.30f else 0.36f))
-        val radius = (min(w, h) * (if (compact) 0.14f else 0.11f) * (0.6f + 0.4f * bell) * (1f - localPhase * 0.55f))
-            .coerceAtLeast(4f)
-        val alpha = (1f - localPhase).pow(1.25f) * 0.48f * bell * burnEnvelope
+        val fx = w * (0.15f + t * 0.70f) + sway
+        val fy = baseY - h * (0.04f + localPhase * (if (compact) 0.34f else 0.40f))
+        val radius = (min(w, h) * (if (compact) 0.16f else 0.13f) * (0.65f + 0.45f * bell) * (1f - localPhase * 0.50f))
+            .coerceAtLeast(5f)
+        val alpha = (1f - localPhase).pow(1.15f) * 0.76f * bell * burnEnvelope
 
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFFFFECB3).copy(alpha = alpha),
-                    Color(0xFFFF6D00).copy(alpha = alpha * 0.65f),
+                    Color(0xFFFFF59D).copy(alpha = alpha),
+                    Color(0xFFFF6D00).copy(alpha = alpha * 0.78f),
                     Color.Transparent
                 ),
                 center = Offset(fx, fy),
@@ -259,36 +373,36 @@ private fun DrawScope.drawLocalizedFire(
         )
     }
 
-    // Tiny sparks lifting briefly off the letters (and previous line dying sparks if transitioning)
-    val sparks = if (compact) 9 else 14
+    // Crisp sparks lifting briefly off the letters
+    val sparks = if (compact) 10 else 16
     for (i in 0 until sparks) {
         val seed = (i * 0.618034f) % 1f
         val bell = sin((0.12f + seed * 0.76f) * PI).toFloat().coerceIn(0f, 1f)
         val rise = (phase * 1.3f + seed) % 1f
-        val sx = w * (0.18f + seed * 0.64f) + sin(rise * 5.2 + i).toFloat() * (w * 0.018f)
-        val sy = baseY - h * (0.02f + rise * (if (compact) 0.40f else 0.46f))
-        val a = (1f - rise).pow(1.5f) * 0.85f * bell
-        val r = (if (compact) 2.2f else 3.2f) * (1f - rise * 0.5f)
+        val sx = w * (0.16f + seed * 0.68f) + sin(rise * 5.2 + i).toFloat() * (w * 0.018f)
+        val sy = baseY - h * (0.02f + rise * (if (compact) 0.42f else 0.48f))
+        val a = (1f - rise).pow(1.4f) * 0.95f * bell
+        val r = (if (compact) 2.5f else 3.6f) * (1f - rise * 0.45f)
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFFE082).copy(alpha = a), Color(0xFFFF3D00).copy(alpha = a * 0.35f), Color.Transparent),
+                colors = listOf(Color(0xFFFFF176).copy(alpha = a), Color(0xFFFF3D00).copy(alpha = a * 0.5f), Color.Transparent),
                 center = Offset(sx, sy),
-                radius = (r * 2.2f).coerceAtLeast(2.5f)
+                radius = (r * 2.4f).coerceAtLeast(3f)
             ),
-            radius = (r * 2.2f).coerceAtLeast(2.5f),
+            radius = (r * 2.4f).coerceAtLeast(3f),
             center = Offset(sx, sy)
         )
     }
 
     if (trail < 0.96f) {
-        val trailFade = (1f - trail).pow(1.6f) * 0.45f
-        for (i in 0 until 5) {
-            val t = (i + 0.5f) / 5f
-            val ex = w * (0.28f + t * 0.44f) + sin(trail * 4.0 + i).toFloat() * (w * 0.02f)
-            val ey = baseY - h * (0.24f + trail * 0.28f)
+        val trailFade = (1f - trail).pow(1.4f) * 0.65f
+        for (i in 0 until 6) {
+            val t = (i + 0.5f) / 6f
+            val ex = w * (0.26f + t * 0.48f) + sin(trail * 4.0 + i).toFloat() * (w * 0.02f)
+            val ey = baseY - h * (0.24f + trail * 0.30f)
             drawCircle(
-                color = Color(0xFFFF8A65).copy(alpha = trailFade),
-                radius = if (compact) 1.6f else 2.2f,
+                color = Color(0xFFFFAB91).copy(alpha = trailFade),
+                radius = if (compact) 2.0f else 2.8f,
                 center = Offset(ex, ey)
             )
         }
@@ -307,20 +421,19 @@ private fun DrawScope.drawLocalizedFrozen(
 
     val cx = w * 0.5f
     val iceY = h * (baselineFracY + 0.08f).coerceAtMost(0.86f)
-    // Strongest freeze right as text lands, then partially thaws toward steady frost
-    val freezeStrength = (1f - ((pulse - 0.35f).coerceAtLeast(0f) * 0.7f)).coerceIn(0.48f, 1f)
-    val iceSpread = (0.45f + (pulse * 2.4f).coerceAtMost(0.55f))
+    val freezeStrength = (1f - ((pulse - 0.35f).coerceAtLeast(0f) * 0.55f)).coerceIn(0.62f, 1f)
+    val iceSpread = (0.50f + (pulse * 2.4f).coerceAtMost(0.50f))
 
-    // Localized frozen ice crust directly under the letters
-    val frostW = (w * 0.70f * iceSpread).coerceAtLeast(24f)
-    val frostH = (h * (if (compact) 0.30f else 0.24f)).coerceAtLeast(10f)
+    // High-contrast frozen ice crust directly under the letters
+    val frostW = (w * 0.74f * iceSpread).coerceAtLeast(24f)
+    val frostH = (h * (if (compact) 0.34f else 0.28f)).coerceAtLeast(10f)
     scale(scaleX = 1f, scaleY = frostH / frostW, pivot = Offset(cx, iceY)) {
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFFE0F7FA).copy(alpha = 0.38f * freezeStrength),
-                    Color(0xFF4DD0E1).copy(alpha = 0.26f * freezeStrength),
-                    Color(0xFF00ACC1).copy(alpha = 0.12f * freezeStrength),
+                    Color(0xFFFFFFFF).copy(alpha = 0.58f * freezeStrength),
+                    Color(0xFF80DEEA).copy(alpha = 0.50f * freezeStrength),
+                    Color(0xFF00ACC1).copy(alpha = 0.26f * freezeStrength),
                     Color.Transparent
                 ),
                 center = Offset(cx, iceY),
@@ -331,46 +444,46 @@ private fun DrawScope.drawLocalizedFrozen(
         )
     }
 
-    // Branching frost fracture lines directly beneath the font
-    val veins = if (compact) 8 else 12
+    // Bright branching frost fracture veins beneath the font
+    val veins = if (compact) 10 else 14
     for (i in 0 until veins) {
         val t = (i + 0.5f) / veins
         val bell = sin(t * PI).toFloat().coerceIn(0f, 1f)
-        val vx = w * (0.18f + t * 0.64f)
-        val angle = (if (i % 2 == 0) 0.35f else -0.35f) + (t - 0.5f) * 0.9f
-        val len = (w * 0.065f * bell * iceSpread).coerceAtLeast(4f)
+        val vx = w * (0.16f + t * 0.68f)
+        val angle = (if (i % 2 == 0) 0.38f else -0.38f) + (t - 0.5f) * 0.9f
+        val len = (w * 0.075f * bell * iceSpread).coerceAtLeast(5f)
         val dx = cos(angle) * len
         val dy = sin(angle) * len * 0.45f
-        val alpha = 0.55f * bell * freezeStrength
+        val alpha = 0.85f * bell * freezeStrength
         drawLine(
             color = Color(0xFFE0F7FA).copy(alpha = alpha),
             start = Offset(vx, iceY),
             end = Offset(vx + dx, iceY + dy),
-            strokeWidth = if (compact) 1.1f else 1.5f,
+            strokeWidth = if (compact) 1.4f else 2.0f,
             cap = StrokeCap.Round
         )
     }
 
-    // Crisp micro ice crystals clinging tightly around the active letters
-    val crystals = if (compact) 6 else 9
+    // Crisp snow crystals clinging tightly around the active letters
+    val crystals = if (compact) 7 else 10
     for (i in 0 until crystals) {
         val t = (i + 0.5f) / crystals
         val bell = sin(t * PI).toFloat().coerceIn(0f, 1f)
-        val shimmer = 0.55f + 0.45f * sin(phase * 2.0 * PI + i * 1.3).toFloat()
-        val kx = w * (0.18f + t * 0.64f)
-        val ky = h * (baselineFracY - 0.10f + (if (i % 2 == 0) -0.09f else 0.11f))
-        val cr = (if (compact) 3.6f else 5.2f) * bell.coerceAtLeast(0.45f)
+        val shimmer = 0.62f + 0.38f * sin(phase * 2.0 * PI + i * 1.3).toFloat()
+        val kx = w * (0.16f + t * 0.68f)
+        val ky = h * (baselineFracY - 0.10f + (if (i % 2 == 0) -0.10f else 0.12f))
+        val cr = (if (compact) 4.4f else 6.2f) * bell.coerceAtLeast(0.5f)
         val rot = phase * 0.8f * PI.toFloat() + i * 0.6f
-        val ca = 0.72f * shimmer * freezeStrength * bell
+        val ca = 0.92f * shimmer * freezeStrength * bell
         for (arm in 0 until 3) {
             val a = rot + arm * (PI.toFloat() / 3f)
             val dx = cos(a) * cr
             val dy = sin(a) * cr
             drawLine(
-                color = Color(0xFFE0F7FA).copy(alpha = ca),
+                color = Color.White.copy(alpha = ca),
                 start = Offset(kx - dx, ky - dy),
                 end = Offset(kx + dx, ky + dy),
-                strokeWidth = if (compact) 1.0f else 1.35f,
+                strokeWidth = if (compact) 1.3f else 1.7f,
                 cap = StrokeCap.Round
             )
         }
@@ -389,16 +502,16 @@ private fun DrawScope.drawLocalizedWaterRipples(
 
     val cx = w * 0.5f
     val waterY = h * (baselineFracY + 0.11f).coerceAtMost(0.88f)
-    val poolW = (w * 0.76f).coerceAtLeast(24f)
-    val poolH = (h * (if (compact) 0.28f else 0.22f)).coerceAtLeast(10f)
+    val poolW = (w * 0.78f).coerceAtLeast(24f)
+    val poolH = (h * (if (compact) 0.32f else 0.25f)).coerceAtLeast(10f)
 
-    // Subtle reflective water surface shimmer directly beneath the lyric text
+    // Luminous water surface reflection directly beneath the lyric text
     scale(scaleX = 1f, scaleY = poolH / poolW, pivot = Offset(cx, waterY)) {
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFF40C4FF).copy(alpha = 0.24f),
-                    Color(0xFF0091EA).copy(alpha = 0.12f),
+                    Color(0xFF40C4FF).copy(alpha = 0.44f),
+                    Color(0xFF0091EA).copy(alpha = 0.24f),
                     Color.Transparent
                 ),
                 center = Offset(cx, waterY),
@@ -409,7 +522,7 @@ private fun DrawScope.drawLocalizedWaterRipples(
         )
     }
 
-    // Concentric foreshortened elliptical ripples radiating beneath the letters
+    // Crisp concentric elliptical ripples radiating beneath the letters
     val rippleOrigins = if (compact) listOf(0.50f, 0.34f, 0.66f) else listOf(0.50f, 0.30f, 0.70f, 0.42f)
     rippleOrigins.forEachIndexed { idx, xFrac ->
         val waveProgress = if (idx == 0) {
@@ -417,31 +530,31 @@ private fun DrawScope.drawLocalizedWaterRipples(
         } else {
             (phase + idx * 0.27f) % 1f
         }
-        val rx = (w * (0.04f + waveProgress * (if (idx == 0) 0.34f else 0.22f))).coerceAtLeast(6f)
+        val rx = (w * (0.04f + waveProgress * (if (idx == 0) 0.36f else 0.24f))).coerceAtLeast(6f)
         val ry = (rx * (if (compact) 0.22f else 0.18f)).coerceAtLeast(2.5f)
-        val rxFade = (1f - waveProgress).pow(1.25f).coerceIn(0f, 1f)
+        val rxFade = (1f - waveProgress).pow(1.15f).coerceIn(0f, 1f)
         val ox = w * xFrac
         drawOval(
-            color = Color(0xFF80D8FF).copy(alpha = 0.65f * rxFade),
+            color = Color(0xFFB3E5FC).copy(alpha = 0.88f * rxFade),
             topLeft = Offset(ox - rx, waterY - ry),
             size = Size(rx * 2f, ry * 2f),
-            style = Stroke(width = ((if (compact) 1.6f else 2.2f) * (1f - waveProgress * 0.55f)).coerceAtLeast(0.7f))
+            style = Stroke(width = ((if (compact) 2.2f else 3.0f) * (1f - waveProgress * 0.50f)).coerceAtLeast(0.9f))
         )
     }
 
-    // Tiny micro-droplets splashing lightly right around the text waterline
-    val drops = if (compact) 5 else 8
+    // Specular water droplets splashing around the text waterline
+    val drops = if (compact) 6 else 9
     for (i in 0 until drops) {
         val t = (i + 0.5f) / drops
         val bell = sin(t * PI).toFloat().coerceIn(0f, 1f)
         val hop = (phase * 1.4f + t * 0.9f) % 1f
-        val arcY = sin(hop * PI).toFloat() * (h * (if (compact) 0.14f else 0.16f))
-        val dx = w * (0.20f + t * 0.60f)
+        val arcY = sin(hop * PI).toFloat() * (h * (if (compact) 0.16f else 0.18f))
+        val dx = w * (0.18f + t * 0.64f)
         val dy = waterY - arcY - h * 0.04f
-        val alpha = sin(hop * PI).toFloat() * 0.78f * bell
+        val alpha = sin(hop * PI).toFloat() * 0.92f * bell
         drawCircle(
-            color = Color(0xFFB3E5FC).copy(alpha = alpha),
-            radius = (if (compact) 1.8f else 2.6f) * bell.coerceAtLeast(0.5f),
+            color = Color(0xFFE1F5FE).copy(alpha = alpha),
+            radius = (if (compact) 2.2f else 3.2f) * bell.coerceAtLeast(0.55f),
             center = Offset(dx, dy)
         )
     }
@@ -460,24 +573,24 @@ private fun DrawScope.drawLocalizedSmoke(
 
     val baseY = h * baselineFracY
 
-    // Active smoke wisps curling closely off the tops of the letters
-    val activeWisps = if (compact) 7 else 10
+    // Dense silver-slate smoke wisps curling closely off the letters
+    val activeWisps = if (compact) 8 else 11
     for (i in 0 until activeWisps) {
         val t = (i + 0.5f) / activeWisps
         val bell = sin(t * PI).toFloat().coerceIn(0f, 1f)
         val rise = (phase * 0.95f + t * 0.77f) % 1f
         val sway = sin(rise * 4.5 + i * 1.3).toFloat() * (w * 0.025f)
-        val sx = w * (0.18f + t * 0.64f) + sway
-        val sy = baseY - h * (0.04f + rise * (if (compact) 0.34f else 0.38f))
-        val r = (min(w, h) * (if (compact) 0.22f else 0.17f) * (0.6f + rise * 0.55f)).coerceAtLeast(6f)
+        val sx = w * (0.16f + t * 0.68f) + sway
+        val sy = baseY - h * (0.04f + rise * (if (compact) 0.36f else 0.40f))
+        val r = (min(w, h) * (if (compact) 0.25f else 0.19f) * (0.65f + rise * 0.55f)).coerceAtLeast(7f)
         val envelope = sin(rise * PI).toFloat().coerceIn(0f, 1f) * bell
-        val puffColor = if (i % 2 == 0) Color(0xFFB0BEC5) else Color(0xFF78909C)
+        val puffColor = if (i % 2 == 0) Color(0xFFCFD8DC) else Color(0xFF90A4AE)
 
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    puffColor.copy(alpha = 0.30f * envelope),
-                    Color(0xFFCFD8DC).copy(alpha = 0.12f * envelope),
+                    puffColor.copy(alpha = 0.54f * envelope),
+                    Color(0xFF78909C).copy(alpha = 0.26f * envelope),
                     Color.Transparent
                 ),
                 center = Offset(sx, sy),
@@ -488,23 +601,23 @@ private fun DrawScope.drawLocalizedSmoke(
         )
     }
 
-    // Previous lyric smoke rising steadily above the current line and fading away
+    // Previous lyric smoke rising visibly above the current line and fading away
     val departingProgress = if (trail < 0.99f) trail else (pulse * 0.9f).coerceAtMost(0.95f)
     if (departingProgress < 0.98f) {
-        val fade = (1f - departingProgress).pow(1.3f).coerceIn(0f, 1f)
-        val prevPuffs = if (compact) 5 else 8
+        val fade = (1f - departingProgress).pow(1.2f).coerceIn(0f, 1f)
+        val prevPuffs = if (compact) 6 else 9
         for (i in 0 until prevPuffs) {
             val t = (i + 0.5f) / prevPuffs
             val bell = sin(t * PI).toFloat().coerceIn(0f, 1f)
-            val px = w * (0.22f + t * 0.56f) + sin(departingProgress * 3.8 + i).toFloat() * (w * 0.03f)
-            val py = baseY - h * (0.18f + departingProgress * (if (compact) 0.42f else 0.46f))
-            val r = (min(w, h) * (if (compact) 0.26f else 0.21f) * (0.85f + departingProgress * 0.55f))
-                .coerceAtLeast(8f)
+            val px = w * (0.20f + t * 0.60f) + sin(departingProgress * 3.8 + i).toFloat() * (w * 0.03f)
+            val py = baseY - h * (0.18f + departingProgress * (if (compact) 0.44f else 0.48f))
+            val r = (min(w, h) * (if (compact) 0.28f else 0.23f) * (0.85f + departingProgress * 0.55f))
+                .coerceAtLeast(9f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFCFD8DC).copy(alpha = 0.34f * fade * bell),
-                        Color(0xFF90A4AE).copy(alpha = 0.14f * fade * bell),
+                        Color(0xFFECEFF1).copy(alpha = 0.56f * fade * bell),
+                        Color(0xFFB0BEC5).copy(alpha = 0.26f * fade * bell),
                         Color.Transparent
                     ),
                     center = Offset(px, py),
@@ -530,22 +643,22 @@ private fun DrawScope.drawLocalizedMist(
 
     val baseY = h * baselineFracY
 
-    // Cool mist curling horizontally around the active text baseline
-    val ribbons = if (compact) 6 else 9
+    // Bright luminous mist curling horizontally around the active text
+    val ribbons = if (compact) 7 else 10
     for (i in 0 until ribbons) {
         val t = (i + 0.5f) / ribbons
         val bell = sin(t * PI).toFloat().coerceIn(0f, 1f)
         val drift = sin(phase * 2.0 * PI + i * 1.1).toFloat() * (w * 0.035f)
-        val mx = w * (0.16f + t * 0.68f) + drift
+        val mx = w * (0.15f + t * 0.70f) + drift
         val my = baseY + (if (i % 2 == 0) -1f else 1f) * h * 0.06f
-        val r = (min(w, h) * (if (compact) 0.26f else 0.20f) * bell.coerceAtLeast(0.5f)).coerceAtLeast(8f)
-        val alpha = 0.26f * bell
+        val r = (min(w, h) * (if (compact) 0.29f else 0.22f) * bell.coerceAtLeast(0.55f)).coerceAtLeast(8f)
+        val alpha = 0.48f * bell
 
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
-                    Color(0xFFF5FAFF).copy(alpha = alpha),
-                    Color(0xFFB0BEC5).copy(alpha = alpha * 0.45f),
+                    Color(0xFFFFFFFF).copy(alpha = alpha),
+                    Color(0xFFCFD8DC).copy(alpha = alpha * 0.55f),
                     Color.Transparent
                 ),
                 center = Offset(mx, my),
@@ -559,20 +672,20 @@ private fun DrawScope.drawLocalizedMist(
     // Previous lyric mist rising upward off the fonts and evaporating smoothly
     val departingProgress = if (trail < 0.99f) trail else (pulse * 0.85f).coerceAtMost(0.95f)
     if (departingProgress < 0.98f) {
-        val fade = (1f - departingProgress).pow(1.35f).coerceIn(0f, 1f)
-        val mistClouds = if (compact) 5 else 7
+        val fade = (1f - departingProgress).pow(1.2f).coerceIn(0f, 1f)
+        val mistClouds = if (compact) 6 else 8
         for (i in 0 until mistClouds) {
             val t = (i + 0.5f) / mistClouds
             val bell = sin(t * PI).toFloat().coerceIn(0f, 1f)
-            val cx = w * (0.20f + t * 0.60f) + cos(departingProgress * 3.0 + i).toFloat() * (w * 0.03f)
-            val cy = baseY - h * (0.14f + departingProgress * (if (compact) 0.44f else 0.48f))
-            val r = (min(w, h) * (if (compact) 0.30f else 0.23f) * (0.85f + departingProgress * 0.5f))
-                .coerceAtLeast(8f)
+            val cx = w * (0.18f + t * 0.64f) + cos(departingProgress * 3.0 + i).toFloat() * (w * 0.03f)
+            val cy = baseY - h * (0.14f + departingProgress * (if (compact) 0.46f else 0.50f))
+            val r = (min(w, h) * (if (compact) 0.32f else 0.25f) * (0.85f + departingProgress * 0.5f))
+                .coerceAtLeast(9f)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFE1F5FE).copy(alpha = 0.30f * fade * bell),
-                        Color(0xFFCFD8DC).copy(alpha = 0.14f * fade * bell),
+                        Color(0xFFE1F5FE).copy(alpha = 0.52f * fade * bell),
+                        Color(0xFFECEFF1).copy(alpha = 0.24f * fade * bell),
                         Color.Transparent
                     ),
                     center = Offset(cx, cy),

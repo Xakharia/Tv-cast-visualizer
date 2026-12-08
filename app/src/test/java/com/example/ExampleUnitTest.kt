@@ -207,8 +207,8 @@ class ExampleUnitTest {
 
         assertEquals(LyricTransitionEffect.FLOW, VisualizerConfig().lyricTransitionEffect)
 
-        assertEquals(LyricTransitionEffect.FADE, LyricTransitionEffect.NORMAL.next())
-        assertEquals(LyricTransitionEffect.SLIDE_RTL, LyricTransitionEffect.FADE.next())
+        assertEquals(LyricTransitionEffect.SCROLL_UP, LyricTransitionEffect.NORMAL.next())
+        assertEquals(LyricTransitionEffect.SLIDE_RTL, LyricTransitionEffect.SCROLL_UP.next())
         assertEquals(LyricTransitionEffect.FLOW, LyricTransitionEffect.SLIDE_RTL.next())
         assertEquals(LyricTransitionEffect.NORMAL, LyricTransitionEffect.FLOW.next())
 
@@ -223,18 +223,18 @@ class ExampleUnitTest {
     fun bigVisualizerLyricsDefaultsAndAutoContrastWork() {
         val cfg = VisualizerConfig()
         assertFalse(cfg.showBigVisualizerLyrics)
-        assertEquals(BigLyricAnimation.FADE, cfg.bigLyricAnimation)
+        assertEquals(BigLyricAnimation.SCROLL_UP, cfg.bigLyricAnimation)
         assertEquals(BigLyricColorOption.AUTO, cfg.bigLyricColor)
         assertEquals(20, cfg.bigLyricTransparencyPercent)
 
         // Verify all 6 big lyric animations cycle cleanly
         assertEquals(6, BigLyricAnimation.entries.size)
-        assertEquals(BigLyricAnimation.EXPLOSION, BigLyricAnimation.FADE.next())
-        assertEquals(BigLyricAnimation.FLY_IN_OUT, BigLyricAnimation.EXPLOSION.next())
+        assertEquals(BigLyricAnimation.TOP_ZOOM_SCROLL, BigLyricAnimation.SCROLL_UP.next())
+        assertEquals(BigLyricAnimation.FLY_IN_OUT, BigLyricAnimation.TOP_ZOOM_SCROLL.next())
         assertEquals(BigLyricAnimation.ROTATE, BigLyricAnimation.FLY_IN_OUT.next())
         assertEquals(BigLyricAnimation.DISTORTION, BigLyricAnimation.ROTATE.next())
         assertEquals(BigLyricAnimation.BOUNCE, BigLyricAnimation.DISTORTION.next())
-        assertEquals(BigLyricAnimation.FADE, BigLyricAnimation.BOUNCE.next())
+        assertEquals(BigLyricAnimation.SCROLL_UP, BigLyricAnimation.BOUNCE.next())
 
         // Auto color picks high-luminance ink on dark background
         val onDark = resolveBigLyricColors(

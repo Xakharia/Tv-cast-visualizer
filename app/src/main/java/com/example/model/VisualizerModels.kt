@@ -98,7 +98,7 @@ enum class LyricFontSize(
 
 enum class LyricTransitionEffect(val label: String) {
     NORMAL("Normal"),
-    FADE("Fade"),
+    SCROLL_UP("Scroll Up"),
     SLIDE_RTL("Slide Right-to-Left"),
     FLOW("Flow");
 
@@ -106,8 +106,8 @@ enum class LyricTransitionEffect(val label: String) {
 }
 
 enum class BigLyricAnimation(val label: String) {
-    FADE("Fade"),
-    EXPLOSION("Explosion"),
+    SCROLL_UP("Scroll Up"),
+    TOP_ZOOM_SCROLL("Top & Zoom"),
     FLY_IN_OUT("Fly In & Out"),
     ROTATE("Rotate"),
     DISTORTION("Distortion"),
@@ -162,7 +162,7 @@ data class VisualizerConfig(
     val lyricFontFamily: LyricFontFamily = LyricFontFamily.DEFAULT,
     val lyricTransitionEffect: LyricTransitionEffect = LyricTransitionEffect.FLOW,
     val showBigVisualizerLyrics: Boolean = false,
-    val bigLyricAnimation: BigLyricAnimation = BigLyricAnimation.FADE,
+    val bigLyricAnimation: BigLyricAnimation = BigLyricAnimation.SCROLL_UP,
     val bigLyricColor: BigLyricColorOption = BigLyricColorOption.AUTO,
     val bigLyricTransparencyPercent: Int = 20,
     val lyricVisualEffect: LyricVisualEffect = LyricVisualEffect.NONE,

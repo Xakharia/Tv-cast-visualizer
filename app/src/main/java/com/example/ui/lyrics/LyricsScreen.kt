@@ -117,7 +117,7 @@ fun LyricsScreen(
     lyricFontFamily: LyricFontFamily = LyricFontFamily.DEFAULT,
     lyricTransitionEffect: LyricTransitionEffect = LyricTransitionEffect.FLOW,
     showBigVisualizerLyrics: Boolean = false,
-    bigLyricAnimation: BigLyricAnimation = BigLyricAnimation.FADE,
+    bigLyricAnimation: BigLyricAnimation = BigLyricAnimation.SCROLL_UP,
     bigLyricColor: BigLyricColorOption = BigLyricColorOption.AUTO,
     bigLyricTransparencyPercent: Int = 20,
     lyricVisualEffect: LyricVisualEffect = LyricVisualEffect.NONE,
@@ -691,7 +691,7 @@ private fun LyricsListContent(
                         targetValue = targetColor,
                         animationSpec = when (lyricTransitionEffect) {
                             LyricTransitionEffect.NORMAL -> tween(0)
-                            LyricTransitionEffect.FADE -> tween(420)
+                            LyricTransitionEffect.SCROLL_UP -> tween(380)
                             LyricTransitionEffect.SLIDE_RTL -> tween(280)
                             LyricTransitionEffect.FLOW -> spring(stiffness = Spring.StiffnessMediumLow)
                         },
@@ -701,7 +701,7 @@ private fun LyricsListContent(
                         targetValue = targetAlpha,
                         animationSpec = when (lyricTransitionEffect) {
                             LyricTransitionEffect.NORMAL -> tween(0)
-                            LyricTransitionEffect.FADE -> tween(420)
+                            LyricTransitionEffect.SCROLL_UP -> tween(380)
                             LyricTransitionEffect.SLIDE_RTL -> tween(280)
                             LyricTransitionEffect.FLOW -> spring(stiffness = Spring.StiffnessMediumLow)
                         },
@@ -713,10 +713,14 @@ private fun LyricsListContent(
                     LaunchedEffect(isActive, lyricTransitionEffect) {
                         if (isActive) {
                             when (lyricTransitionEffect) {
-                                LyricTransitionEffect.NORMAL,
-                                LyricTransitionEffect.FADE -> {
+                                LyricTransitionEffect.NORMAL -> {
                                     offsetX.snapTo(0f)
                                     offsetY.snapTo(0f)
+                                }
+                                LyricTransitionEffect.SCROLL_UP -> {
+                                    offsetX.snapTo(0f)
+                                    offsetY.snapTo(32f)
+                                    offsetY.animateTo(0f, animationSpec = tween(360))
                                 }
                                 LyricTransitionEffect.SLIDE_RTL -> {
                                     offsetY.snapTo(0f)
@@ -818,25 +822,44 @@ private fun LyricsListContent(
                                     )
                                 }
 
+                                val rowTextStyle = if (isActive) {
+                                    MaterialTheme.typography.titleLarge.copy(
+                                        fontFamily = lyricFontFamily.toComposeFontFamily(),
+                                        fontSize = fontSp.sp,
+                                        lineHeight = (fontSp * 1.32f).sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textDirection = if (lineIsRtl) TextDirection.Rtl else TextDirection.Content
+                                    )
+                                } else {
+                                    MaterialTheme.typography.bodyLarge.copy(
+                                        fontFamily = lyricFontFamily.toComposeFontFamily(),
+                                        fontSize = fontSp.sp,
+                                        lineHeight = (fontSp * 1.32f).sp,
+                                        fontWeight = FontWeight.Bold,
+                                        textDirection = if (lineIsRtl) TextDirection.Rtl else TextDirection.Content
+                                    )
+                                }
+
+                                if (isActive && lyricVisualEffect != LyricVisualEffect.NONE) {
+                                    val activeFxAppearance = resolveLyricEffectAppearance(
+                                        effect = lyricVisualEffect,
+                                        baseTextColor = animatedColor,
+                                        baseShadowColor = Color.Black.copy(alpha = 0.65f),
+                                        isAutoColor = true
+                                    )
+                                    LyricCastShadowText(
+                                        text = line.text,
+                                        style = rowTextStyle,
+                                        effect = lyricVisualEffect,
+                                        appearance = activeFxAppearance,
+                                        maxLines = 4,
+                                        modifier = Modifier.padding(horizontal = if (isFullscreen) 4.dp else 44.dp)
+                                    )
+                                }
+
                                 Text(
                                     text = line.text,
-                                    style = if (isActive) {
-                                        MaterialTheme.typography.titleLarge.copy(
-                                            fontFamily = lyricFontFamily.toComposeFontFamily(),
-                                            fontSize = fontSp.sp,
-                                            lineHeight = (fontSp * 1.32f).sp,
-                                            fontWeight = FontWeight.Bold,
-                                            textDirection = if (lineIsRtl) TextDirection.Rtl else TextDirection.Content
-                                        )
-                                    } else {
-                                        MaterialTheme.typography.bodyLarge.copy(
-                                            fontFamily = lyricFontFamily.toComposeFontFamily(),
-                                            fontSize = fontSp.sp,
-                                            lineHeight = (fontSp * 1.32f).sp,
-                                            fontWeight = FontWeight.Bold,
-                                            textDirection = if (lineIsRtl) TextDirection.Rtl else TextDirection.Content
-                                        )
-                                    },
+                                    style = rowTextStyle,
                                     textAlign = TextAlign.Center,
                                     color = animatedColor,
                                     modifier = Modifier

@@ -109,13 +109,18 @@ class UserPreferencesRepository(private val context: Context) {
             lyricFontFamily = prefs[Keys.LYRIC_FONT_FAMILY]?.let {
                 runCatching { LyricFontFamily.valueOf(it) }.getOrNull()
             } ?: LyricFontFamily.DEFAULT,
-            lyricTransitionEffect = prefs[Keys.LYRIC_TRANSITION_EFFECT]?.let {
-                runCatching { LyricTransitionEffect.valueOf(it) }.getOrNull()
+            lyricTransitionEffect = prefs[Keys.LYRIC_TRANSITION_EFFECT]?.let { saved ->
+                if (saved == "FADE") LyricTransitionEffect.SCROLL_UP
+                else runCatching { LyricTransitionEffect.valueOf(saved) }.getOrNull()
             } ?: LyricTransitionEffect.FLOW,
             showBigVisualizerLyrics = prefs[Keys.SHOW_BIG_VISUALIZER_LYRICS] ?: false,
-            bigLyricAnimation = prefs[Keys.BIG_LYRIC_ANIMATION]?.let {
-                runCatching { BigLyricAnimation.valueOf(it) }.getOrNull()
-            } ?: BigLyricAnimation.FADE,
+            bigLyricAnimation = prefs[Keys.BIG_LYRIC_ANIMATION]?.let { saved ->
+                when (saved) {
+                    "FADE" -> BigLyricAnimation.SCROLL_UP
+                    "EXPLOSION" -> BigLyricAnimation.TOP_ZOOM_SCROLL
+                    else -> runCatching { BigLyricAnimation.valueOf(saved) }.getOrNull()
+                }
+            } ?: BigLyricAnimation.SCROLL_UP,
             bigLyricColor = prefs[Keys.BIG_LYRIC_COLOR]?.let {
                 runCatching { BigLyricColorOption.valueOf(it) }.getOrNull()
             } ?: BigLyricColorOption.AUTO,

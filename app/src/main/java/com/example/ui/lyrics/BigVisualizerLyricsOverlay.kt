@@ -8,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,7 +37,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -264,8 +262,8 @@ fun BigVisualizerLyricsOverlay(
             currentLine = lyricText
         }
         val durationMs = when (config.bigLyricAnimation) {
-            BigLyricAnimation.FADE -> 420
-            BigLyricAnimation.EXPLOSION -> 560
+            BigLyricAnimation.SCROLL_UP -> 440
+            BigLyricAnimation.TOP_ZOOM_SCROLL -> 520
             BigLyricAnimation.FLY_IN_OUT -> 480
             BigLyricAnimation.ROTATE -> 520
             BigLyricAnimation.DISTORTION -> 540
@@ -300,14 +298,6 @@ fun BigVisualizerLyricsOverlay(
         val widthPx = with(LocalDensity.current) { maxWidth.toPx() }.coerceAtLeast(1f)
         val heightPx = with(LocalDensity.current) { maxHeight.toPx() }.coerceAtLeast(1f)
 
-        if (config.bigLyricAnimation == BigLyricAnimation.EXPLOSION && p < 0.99f) {
-            ExplosionBurstCanvas(
-                progress = p,
-                burstColor = resolvedColors.accentBurstColor,
-                secondaryColor = appearance.textColor
-            )
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -334,18 +324,18 @@ fun BigVisualizerLyricsOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            if (config.bigLyricAnimation == BigLyricAnimation.FADE && !previousLyric.isNullOrBlank()) {
+            if (config.bigLyricAnimation == BigLyricAnimation.SCROLL_UP && !previousLyric.isNullOrBlank()) {
                 AnimatedContent(
                     targetState = previousLyric,
                     transitionSpec = { fadeIn(tween(340)) togetherWith fadeOut(tween(240)) },
-                    label = "bigPrevFade"
+                    label = "bigPrevScrollUp"
                 ) { prevText ->
                     FadedContextBigLyricLine(
                         text = prevText,
                         fontFamily = config.lyricFontFamily,
                         fontSp = (fontSp * 0.62f).coerceAtLeast(14f),
-                        textColor = appearance.textColor.copy(alpha = 0.40f),
-                        shadowColor = appearance.shadowColor.copy(alpha = 0.50f),
+                        textColor = appearance.textColor.copy(alpha = 0.42f),
+                        shadowColor = appearance.shadowColor.copy(alpha = 0.55f),
                         modifier = Modifier.testTag("big_lyric_previous_text")
                     )
                 }
@@ -376,9 +366,8 @@ fun BigVisualizerLyricsOverlay(
                         animation = config.bigLyricAnimation,
                         fontFamily = config.lyricFontFamily,
                         fontSp = fontSp,
-                        textColor = appearance.textColor,
-                        shadowColor = appearance.shadowColor,
-                        shadowBlur = appearance.shadowBlur,
+                        appearance = appearance,
+                        visualEffect = config.lyricVisualEffect,
                         widthPx = widthPx,
                         heightPx = heightPx,
                         isPrimaryTag = false
@@ -392,30 +381,45 @@ fun BigVisualizerLyricsOverlay(
                     animation = config.bigLyricAnimation,
                     fontFamily = config.lyricFontFamily,
                     fontSp = fontSp,
-                    textColor = appearance.textColor,
-                    shadowColor = appearance.shadowColor,
-                    shadowBlur = appearance.shadowBlur,
+                    appearance = appearance,
+                    visualEffect = config.lyricVisualEffect,
                     widthPx = widthPx,
                     heightPx = heightPx,
                     isPrimaryTag = true
                 )
             }
 
-            if (config.bigLyricAnimation == BigLyricAnimation.FADE && !nextLyric.isNullOrBlank()) {
+            if (config.bigLyricAnimation == BigLyricAnimation.SCROLL_UP && !nextLyric.isNullOrBlank()) {
                 AnimatedContent(
                     targetState = nextLyric,
                     transitionSpec = { fadeIn(tween(340)) togetherWith fadeOut(tween(240)) },
-                    label = "bigNextFade"
+                    label = "bigNextScrollUp"
                 ) { nextText ->
                     FadedContextBigLyricLine(
                         text = nextText,
                         fontFamily = config.lyricFontFamily,
                         fontSp = (fontSp * 0.62f).coerceAtLeast(14f),
-                        textColor = appearance.textColor.copy(alpha = 0.40f),
-                        shadowColor = appearance.shadowColor.copy(alpha = 0.50f),
+                        textColor = appearance.textColor.copy(alpha = 0.42f),
+                        shadowColor = appearance.shadowColor.copy(alpha = 0.55f),
                         modifier = Modifier.testTag("big_lyric_next_text")
                     )
                 }
+            }
+
+            if (config.bigLyricAnimation == BigLyricAnimation.TOP_ZOOM_SCROLL && !previousLyric.isNullOrBlank() && p >= 0.92f) {
+                FadedContextBigLyricLine(
+                    text = previousLyric,
+                    fontFamily = config.lyricFontFamily,
+                    fontSp = (fontSp * 0.54f).coerceAtLeast(13f),
+                    textColor = appearance.textColor.copy(alpha = 0.36f),
+                    shadowColor = appearance.shadowColor.copy(alpha = 0.45f),
+                    modifier = Modifier
+                        .graphicsLayer {
+                            scaleX = 0.86f
+                            scaleY = 0.86f
+                        }
+                        .testTag("big_lyric_zoomed_out_previous")
+                )
             }
         }
     }
@@ -460,42 +464,6 @@ private fun FadedContextBigLyricLine(
 }
 
 @Composable
-private fun ExplosionBurstCanvas(
-    progress: Float,
-    burstColor: Color,
-    secondaryColor: Color
-) {
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val cx = size.width * 0.5f
-        val cy = size.height * 0.5f
-        val maxR = min(size.width, size.height) * 0.48f
-        val eased = 1f - (1f - progress).pow(3)
-        val fade = (1f - progress).coerceIn(0f, 1f)
-
-        drawCircle(
-            color = burstColor.copy(alpha = 0.52f * fade),
-            radius = maxR * (0.14f + eased * 0.86f),
-            center = Offset(cx, cy),
-            style = Stroke(width = (10f * fade).coerceAtLeast(1.5f))
-        )
-
-        val sparkCount = 18
-        for (i in 0 until sparkCount) {
-            val angle = (i.toFloat() / sparkCount) * (2f * PI.toFloat())
-            val dist = maxR * (0.16f + eased * (0.65f + (i % 3) * 0.14f))
-            val px = cx + cos(angle) * dist
-            val py = cy + sin(angle) * dist
-            val dotColor = if (i % 2 == 0) burstColor else secondaryColor
-            drawCircle(
-                color = dotColor.copy(alpha = 0.82f * fade),
-                radius = (7f * fade).coerceAtLeast(1.5f),
-                center = Offset(px, py)
-            )
-        }
-    }
-}
-
-@Composable
 private fun AnimatedBigLyricTextInstance(
     text: String,
     isIncoming: Boolean,
@@ -503,9 +471,8 @@ private fun AnimatedBigLyricTextInstance(
     animation: BigLyricAnimation,
     fontFamily: LyricFontFamily,
     fontSp: Float,
-    textColor: Color,
-    shadowColor: Color,
-    shadowBlur: Float,
+    appearance: LyricEffectAppearance,
+    visualEffect: LyricVisualEffect,
     widthPx: Float,
     heightPx: Float,
     isPrimaryTag: Boolean
@@ -522,36 +489,38 @@ private fun AnimatedBigLyricTextInstance(
     var rotX = 0f
 
     when (animation) {
-        BigLyricAnimation.FADE -> {
+        BigLyricAnimation.SCROLL_UP -> {
             if (isIncoming) {
-                alphaVal = easeOut
-                val s = 0.95f + 0.05f * easeOut
+                val inv = 1f - easeOut
+                transY = heightPx * 0.24f * inv
+                alphaVal = (progress * 1.65f).coerceIn(0f, 1f)
+                val s = 0.92f + 0.08f * easeOut
                 scaleXVal = s
                 scaleYVal = s
             } else {
-                alphaVal = (1f - progress * 1.15f).coerceIn(0f, 1f)
-                val s = 1f + 0.04f * progress
+                transY = -heightPx * 0.24f * easeOut
+                alphaVal = (1f - progress * 1.35f).coerceIn(0f, 1f)
+                val s = 1f - 0.12f * easeOut
                 scaleXVal = s
                 scaleYVal = s
             }
         }
-        BigLyricAnimation.EXPLOSION -> {
+        BigLyricAnimation.TOP_ZOOM_SCROLL -> {
             if (isIncoming) {
-                val pop = if (progress < 0.65f) {
-                    val t = progress / 0.65f
-                    0.45f + 0.68f * (1f - (1f - t).pow(3))
-                } else {
-                    val t = (progress - 0.65f) / 0.35f
-                    1.13f - 0.13f * t
-                }
-                scaleXVal = pop
-                scaleYVal = pop
-                alphaVal = (progress * 2.2f).coerceIn(0f, 1f)
+                val inv = 1f - easeOut
+                // New lyric arrives prominently at the top
+                transY = -heightPx * 0.14f * inv
+                val s = 0.90f + 0.10f * easeOut
+                scaleXVal = s
+                scaleYVal = s
+                alphaVal = (progress * 1.9f).coerceIn(0f, 1f)
             } else {
-                val burst = 1f + 0.58f * easeOut
-                scaleXVal = burst
-                scaleYVal = burst
-                alphaVal = (1f - progress * 1.7f).coerceIn(0f, 1f)
+                // Old lyric drops below and zooms out cleanly
+                val zoomOut = (1f - 0.54f * easeOut).coerceAtLeast(0.42f)
+                transY = heightPx * 0.22f * easeOut
+                scaleXVal = zoomOut
+                scaleYVal = zoomOut
+                alphaVal = (1f - progress * 1.25f).coerceIn(0f, 1f)
             }
         }
         BigLyricAnimation.FLY_IN_OUT -> {
@@ -630,9 +599,9 @@ private fun AnimatedBigLyricTextInstance(
         fontWeight = FontWeight.ExtraBold,
         textDirection = if (isRtl) TextDirection.Rtl else TextDirection.Content,
         shadow = Shadow(
-            color = shadowColor,
+            color = appearance.shadowColor,
             offset = Offset(0f, 3f),
-            blurRadius = shadowBlur
+            blurRadius = appearance.shadowBlur
         )
     )
 
@@ -683,11 +652,34 @@ private fun AnimatedBigLyricTextInstance(
                 )
             }
 
+            if (visualEffect != LyricVisualEffect.NONE && isIncoming) {
+                LyricCastShadowText(
+                    text = text,
+                    style = textStyle,
+                    effect = visualEffect,
+                    appearance = appearance,
+                    maxLines = 4,
+                    alphaMultiplier = alphaVal,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            scaleX = scaleXVal
+                            scaleY = scaleYVal
+                            translationX = transX
+                            translationY = transY
+                            rotationZ = rotZ
+                            rotationX = rotX
+                            cameraDistance = 12f * density
+                            transformOrigin = TransformOrigin(0.5f, 0.5f)
+                        }
+                )
+            }
+
             Text(
                 text = text,
                 style = textStyle,
                 textAlign = TextAlign.Center,
-                color = textColor,
+                color = appearance.textColor,
                 maxLines = 4,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
