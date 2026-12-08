@@ -118,7 +118,7 @@ fun LyricCastShadowText(
     if (effect == LyricVisualEffect.NONE || alphaMultiplier <= 0.01f) return
 
     val infinite = rememberInfiniteTransition(label = "lyricCastShadow")
-    val phase by infinite.animateFloat(
+    val phaseState = infinite.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -128,24 +128,21 @@ fun LyricCastShadowText(
         label = "castPhase"
     )
 
-    val wave = sin(phase * 2.0 * PI).toFloat()
-    val cosWave = cos(phase * 2.0 * PI).toFloat()
-
-    val (dx1, dy1, a1, blur1) = when (effect) {
-        LyricVisualEffect.FIRE -> Quad(wave * 2.5f, 7f - wave * 2.5f, 0.82f, 26f)
-        LyricVisualEffect.WATER_DROP -> Quad(wave * 1.8f, 9f + cosWave * 1.5f, 0.72f, 22f)
+    val (baseDx1, baseDy1, a1, blur1) = when (effect) {
+        LyricVisualEffect.FIRE -> Quad(2.5f, 7f, 0.82f, 26f)
+        LyricVisualEffect.WATER_DROP -> Quad(1.8f, 9f, 0.72f, 22f)
         LyricVisualEffect.FROZEN -> Quad(0f, 6f, 0.80f, 24f)
-        LyricVisualEffect.SMOKE -> Quad(wave * 4.5f, -7f - cosWave * 2.5f, 0.72f, 30f)
-        LyricVisualEffect.MIST -> Quad(wave * 5.0f, -4f + cosWave * 2f, 0.68f, 34f)
+        LyricVisualEffect.SMOKE -> Quad(4.5f, -7f, 0.72f, 30f)
+        LyricVisualEffect.MIST -> Quad(5.0f, -4f, 0.68f, 34f)
         LyricVisualEffect.NONE -> Quad(0f, 0f, 0f, 0f)
     }
 
-    val (dx2, dy2, a2, blur2) = when (effect) {
-        LyricVisualEffect.FIRE -> Quad(-wave * 2f, -6f - cosWave * 2f, 0.56f, 34f)
-        LyricVisualEffect.WATER_DROP -> Quad(-wave * 1.5f, 13f, 0.42f, 28f)
+    val (baseDx2, baseDy2, a2, blur2) = when (effect) {
+        LyricVisualEffect.FIRE -> Quad(-2.0f, -6f, 0.56f, 34f)
+        LyricVisualEffect.WATER_DROP -> Quad(-1.5f, 13f, 0.42f, 28f)
         LyricVisualEffect.FROZEN -> Quad(0f, -3f, 0.50f, 20f)
-        LyricVisualEffect.SMOKE -> Quad(-wave * 5.5f, -13f, 0.46f, 38f)
-        LyricVisualEffect.MIST -> Quad(-wave * 6.0f, 5f, 0.44f, 40f)
+        LyricVisualEffect.SMOKE -> Quad(-5.5f, -13f, 0.46f, 38f)
+        LyricVisualEffect.MIST -> Quad(-6.0f, 5f, 0.44f, 40f)
         LyricVisualEffect.NONE -> Quad(0f, 0f, 0f, 0f)
     }
 
@@ -155,7 +152,7 @@ fun LyricCastShadowText(
         style = style.copy(
             shadow = Shadow(
                 color = appearance.castSecondaryTint.copy(alpha = (a2 * alphaMultiplier).coerceIn(0f, 1f)),
-                offset = Offset(dx2, dy2),
+                offset = Offset(baseDx2 * 0.4f, baseDy2 * 0.4f),
                 blurRadius = blur2
             )
         ),
@@ -164,8 +161,17 @@ fun LyricCastShadowText(
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.graphicsLayer {
-            translationX = dx2
-            translationY = dy2
+            val p = phaseState.value
+            val wave = sin(p * 2.0 * PI).toFloat()
+            val cosWave = cos(p * 2.0 * PI).toFloat()
+            translationX = when (effect) {
+                LyricVisualEffect.FROZEN -> 0f
+                else -> baseDx2 * wave
+            }
+            translationY = when (effect) {
+                LyricVisualEffect.FIRE -> baseDy2 - cosWave * 2f
+                else -> baseDy2
+            }
             if (effect == LyricVisualEffect.SMOKE || effect == LyricVisualEffect.MIST) {
                 scaleX = 1.03f
                 scaleY = 1.04f
@@ -179,7 +185,7 @@ fun LyricCastShadowText(
         style = style.copy(
             shadow = Shadow(
                 color = appearance.castTint.copy(alpha = (a1 * alphaMultiplier).coerceIn(0f, 1f)),
-                offset = Offset(dx1, dy1),
+                offset = Offset(baseDx1 * 0.4f, baseDy1 * 0.4f),
                 blurRadius = blur1
             )
         ),
@@ -188,8 +194,20 @@ fun LyricCastShadowText(
         maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.graphicsLayer {
-            translationX = dx1
-            translationY = dy1
+            val p = phaseState.value
+            val wave = sin(p * 2.0 * PI).toFloat()
+            val cosWave = cos(p * 2.0 * PI).toFloat()
+            translationX = when (effect) {
+                LyricVisualEffect.FROZEN -> 0f
+                else -> baseDx1 * wave
+            }
+            translationY = when (effect) {
+                LyricVisualEffect.FIRE -> baseDy1 - wave * 2.5f
+                LyricVisualEffect.WATER_DROP -> baseDy1 + cosWave * 1.5f
+                LyricVisualEffect.SMOKE -> baseDy1 - cosWave * 2.5f
+                LyricVisualEffect.MIST -> baseDy1 + cosWave * 2f
+                else -> baseDy1
+            }
         }
     )
 }

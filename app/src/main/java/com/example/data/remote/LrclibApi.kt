@@ -66,32 +66,51 @@ object LrclibClient {
 
 object LrcParser {
     private val lineRegex = Regex("""\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?](.*)""")
+    private data class RawLrcEntry(val timeMs: Long, val text: String)
 
     fun parse(syncedLrc: String?, plainLyrics: String?, durationSec: Int): List<LyricLine> {
         if (!syncedLrc.isNullOrBlank()) {
-            val result = mutableListOf<LyricLine>()
+            val rawEntries = mutableListOf<RawLrcEntry>()
             syncedLrc.lineSequence().forEach { rawLine ->
                 val matches = lineRegex.findAll(rawLine).toList()
                 if (matches.isNotEmpty()) {
                     val text = matches.last().groupValues[4].trim()
-                    if (text.isNotEmpty()) {
-                        matches.forEach { m ->
-                            val min = m.groupValues[1].toLongOrNull() ?: 0L
-                            val sec = m.groupValues[2].toLongOrNull() ?: 0L
-                            val fracRaw = m.groupValues[3]
-                            val millis = when (fracRaw.length) {
-                                0 -> 0L
-                                1 -> (fracRaw.toLongOrNull() ?: 0L) * 100L
-                                2 -> (fracRaw.toLongOrNull() ?: 0L) * 10L
-                                else -> fracRaw.take(3).toLongOrNull() ?: 0L
-                            }
-                            result += LyricLine(min * 60_000L + sec * 1_000L + millis, text)
+                    matches.forEach { m ->
+                        val min = m.groupValues[1].toLongOrNull() ?: 0L
+                        val sec = m.groupValues[2].toLongOrNull() ?: 0L
+                        val fracRaw = m.groupValues[3]
+                        val millis = when (fracRaw.length) {
+                            0 -> 0L
+                            1 -> (fracRaw.toLongOrNull() ?: 0L) * 100L
+                            2 -> (fracRaw.toLongOrNull() ?: 0L) * 10L
+                            else -> fracRaw.take(3).toLongOrNull() ?: 0L
                         }
+                        rawEntries += RawLrcEntry(min * 60_000L + sec * 1_000L + millis, text)
                     }
                 }
             }
+            val sorted = rawEntries.sortedBy { it.timeMs }
+            val result = mutableListOf<LyricLine>()
+            for (i in sorted.indices) {
+                val entry = sorted[i]
+                if (entry.text.isEmpty()) continue
+                val nextEntry = sorted.getOrNull(i + 1)
+                val wordCount = entry.text.split(Regex("\\s+")).count { it.isNotBlank() }
+                val naturalSpanMs = (3800L + wordCount * 400L).coerceIn(4800L, 7600L)
+                val endMs = when {
+                    nextEntry == null -> entry.timeMs + naturalSpanMs
+                    nextEntry.text.isEmpty() -> nextEntry.timeMs.coerceAtLeast(entry.timeMs + 600L)
+                    nextEntry.timeMs - entry.timeMs > naturalSpanMs + 900L -> entry.timeMs + naturalSpanMs
+                    else -> nextEntry.timeMs
+                }
+                result += LyricLine(
+                    timeMs = entry.timeMs,
+                    text = entry.text,
+                    endTimeMs = endMs
+                )
+            }
             if (result.isNotEmpty()) {
-                return result.sortedBy { it.timeMs }
+                return result
             }
         }
 
@@ -101,7 +120,8 @@ object LrcParser {
                 val totalMs = (durationSec.coerceAtLeast(30) * 1000L)
                 val stepMs = totalMs / lines.size.coerceAtLeast(1)
                 return lines.mapIndexed { idx, line ->
-                    LyricLine(timeMs = idx * stepMs, text = line)
+                    val startMs = idx * stepMs
+                    LyricLine(timeMs = startMs, text = line, endTimeMs = startMs + stepMs)
                 }
             }
         }

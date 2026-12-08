@@ -71,7 +71,7 @@ import com.example.model.AudioInputSource
 import com.example.model.OutputDeviceType
 import com.example.model.PlaybackMetadata
 import com.example.model.VisualizerConfig
-import com.example.ui.lyrics.AnimatedLyricLineBanner
+import com.example.ui.lyrics.TimedLyricBannerHost
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import kotlinx.coroutines.delay
 import java.util.Locale
@@ -185,8 +185,8 @@ internal fun CarAutoBottomDeck(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (config.showLyricsOverlay && !config.showBigVisualizerLyrics && !currentLyric.isNullOrBlank()) {
-            AnimatedLyricLineBanner(
+        if (config.showLyricsOverlay && !config.showBigVisualizerLyrics) {
+            TimedLyricBannerHost(
                 lyricText = currentLyric,
                 previousLyric = previousLyric,
                 nextLyric = nextLyric,

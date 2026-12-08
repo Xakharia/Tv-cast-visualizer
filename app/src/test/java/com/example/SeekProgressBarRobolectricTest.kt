@@ -630,7 +630,7 @@ class SeekProgressBarRobolectricTest {
 
     @Test
     @Config(qualifiers = "w800dp-h400dp-land")
-    fun `scroll up mode shows previous and next lyric lines and top zoom shows old lyric below`() {
+    fun `scroll up mode shows previous and next lyric lines and top zoom zooms out outgoing lyric cleanly`() {
         composeRule.mainClock.autoAdvance = false
         var config by mutableStateOf(
             VisualizerConfig(
@@ -639,27 +639,28 @@ class SeekProgressBarRobolectricTest {
                 showBigVisualizerLyrics = false
             )
         )
+        var lyricsState by mutableStateOf(
+            LyricsUiState(
+                lyrics = SyncedLyrics(
+                    trackTitle = "Track",
+                    artistName = "Artist",
+                    durationSec = 180,
+                    lines = listOf(
+                        LyricLine(0L, "Previous faded line"),
+                        LyricLine(4000L, "Current active line"),
+                        LyricLine(8000L, "Next upcoming line")
+                    ),
+                    isSynced = true
+                ),
+                activeLineIndex = 1
+            )
+        )
 
         fun settle(ms: Long = 180L) {
             composeRule.waitForIdle()
             composeRule.mainClock.advanceTimeBy(ms)
             composeRule.waitForIdle()
         }
-
-        val lyricsState = LyricsUiState(
-            lyrics = SyncedLyrics(
-                trackTitle = "Track",
-                artistName = "Artist",
-                durationSec = 180,
-                lines = listOf(
-                    LyricLine(0L, "Previous faded line"),
-                    LyricLine(4000L, "Current active line"),
-                    LyricLine(8000L, "Next upcoming line")
-                ),
-                isSynced = true
-            ),
-            activeLineIndex = 1
-        )
 
         composeRule.setContent {
             AAVisualizerTheme {
@@ -709,10 +710,13 @@ class SeekProgressBarRobolectricTest {
         composeRule.onNodeWithTag("big_lyric_previous_text").assertTextContains("Previous faded line")
         composeRule.onNodeWithTag("big_lyric_next_text").assertTextContains("Next upcoming line")
 
-        // Switch to TOP_ZOOM_SCROLL and confirm previous lyric shows zoomed-out below
+        // Switch to TOP_ZOOM_SCROLL and advance to next lyric: outgoing zooms out & fades smoothly
         config = config.copy(bigLyricAnimation = BigLyricAnimation.TOP_ZOOM_SCROLL)
-        settle(250)
-        composeRule.onNodeWithTag("big_lyric_zoomed_out_previous").assertTextContains("Previous faded line")
+        settle(120)
+        lyricsState = lyricsState.copy(activeLineIndex = 2)
+        settle(180)
+        composeRule.onNodeWithTag("big_visualizer_lyric_text").assertTextContains("Next upcoming line")
+        composeRule.onNodeWithTag("big_lyric_zoomed_out_previous").assertTextContains("Current active line")
 
         // Drag Big Lyrics vertically and verify offset persists via callback
         composeRule.onNodeWithTag("big_lyric_draggable_container").performTouchInput {

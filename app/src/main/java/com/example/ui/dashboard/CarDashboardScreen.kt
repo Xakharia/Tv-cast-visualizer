@@ -81,8 +81,8 @@ import com.example.model.PlaybackMetadata
 import com.example.model.VisualizerColorScheme
 import com.example.model.VisualizerConfig
 import com.example.model.VisualizerStyle
-import com.example.ui.lyrics.AnimatedLyricLineBanner
 import com.example.ui.lyrics.BigVisualizerLyricsOverlay
+import com.example.ui.lyrics.TimedLyricBannerHost
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.visualizer.VisualizerCanvas
 import com.example.ui.visualizer.smoothAudioFrame
@@ -382,10 +382,10 @@ fun CarDashboardScreen(
 
                             if (config.showBigVisualizerLyrics &&
                                 config.showLyricsOverlay &&
-                                !currentLyric.isNullOrBlank()
+                                lyricsState.lyrics != null
                             ) {
                                 BigVisualizerLyricsOverlay(
-                                    lyricText = currentLyric,
+                                    lyricText = currentLyric.orEmpty(),
                                     previousLyric = previousLyric,
                                     nextLyric = nextLyric,
                                     config = config,
@@ -570,8 +570,8 @@ fun CarDashboardScreen(
                                 )
                             }
 
-                            if (showHud && config.showLyricsOverlay && !config.showBigVisualizerLyrics && !currentLyric.isNullOrBlank()) {
-                                AnimatedLyricLineBanner(
+                            if (showHud && config.showLyricsOverlay && !config.showBigVisualizerLyrics && lyricsState.lyrics != null) {
+                                TimedLyricBannerHost(
                                     lyricText = currentLyric,
                                     previousLyric = previousLyric,
                                     nextLyric = nextLyric,

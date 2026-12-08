@@ -98,8 +98,8 @@ import com.example.model.VisualizerCategory
 import com.example.model.VisualizerColorScheme
 import com.example.model.VisualizerConfig
 import com.example.model.VisualizerStyle
-import com.example.ui.lyrics.AnimatedLyricLineBanner
 import com.example.ui.lyrics.BigVisualizerLyricsOverlay
+import com.example.ui.lyrics.TimedLyricBannerHost
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -518,9 +518,9 @@ private fun VisualizerStageCard(
                 modifier = Modifier.fillMaxSize()
             )
 
-            if (config.showBigVisualizerLyrics && config.showLyricsOverlay && !activeLyric.isNullOrBlank()) {
+            if (config.showBigVisualizerLyrics && config.showLyricsOverlay) {
                 BigVisualizerLyricsOverlay(
-                    lyricText = activeLyric,
+                    lyricText = activeLyric.orEmpty(),
                     previousLyric = previousLyric,
                     nextLyric = nextLyric,
                     config = config,
@@ -607,8 +607,8 @@ private fun VisualizerStageCard(
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)
             ) {
-                if (config.showLyricsOverlay && !config.showBigVisualizerLyrics && !activeLyric.isNullOrBlank()) {
-                    AnimatedLyricLineBanner(
+                if (config.showLyricsOverlay && !config.showBigVisualizerLyrics) {
+                    TimedLyricBannerHost(
                         lyricText = activeLyric,
                         previousLyric = previousLyric,
                         nextLyric = nextLyric,
@@ -1045,9 +1045,9 @@ private fun FullscreenVisualizerStage(
                 albumBitmap = albumBitmap,
                 modifier = Modifier.fillMaxSize()
             )
-            if (config.showBigVisualizerLyrics && config.showLyricsOverlay && !activeLyric.isNullOrBlank()) {
+            if (config.showBigVisualizerLyrics && config.showLyricsOverlay && lyricsState.lyrics != null) {
                 BigVisualizerLyricsOverlay(
-                    lyricText = activeLyric,
+                    lyricText = activeLyric.orEmpty(),
                     previousLyric = previousLyric,
                     nextLyric = nextLyric,
                     config = config,
@@ -1091,8 +1091,8 @@ private fun FullscreenVisualizerStage(
                     Text(playback.title, style = MaterialTheme.typography.headlineSmall, color = Color.White)
                     Text(playback.artist, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.78f))
                 }
-                if (config.showLyricsOverlay && !config.showBigVisualizerLyrics && !activeLyric.isNullOrBlank()) {
-                    AnimatedLyricLineBanner(
+                if (config.showLyricsOverlay && !config.showBigVisualizerLyrics && lyricsState.lyrics != null) {
+                    TimedLyricBannerHost(
                         lyricText = activeLyric,
                         previousLyric = previousLyric,
                         nextLyric = nextLyric,

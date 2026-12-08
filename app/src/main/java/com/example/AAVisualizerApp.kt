@@ -172,6 +172,12 @@ class AppContainer(private val context: Context) {
         for (i in lines.indices) {
             if (lines[i].timeMs <= adjusted) activeIdx = i else break
         }
+        if (activeIdx >= 0) {
+            val endMs = lines[activeIdx].endTimeMs
+            if (endMs != null && adjusted >= endMs) {
+                activeIdx = -1
+            }
+        }
         if (activeIdx != state.activeLineIndex) {
             _lyricsState.value = state.copy(activeLineIndex = activeIdx)
         }

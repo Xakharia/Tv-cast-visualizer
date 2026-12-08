@@ -82,10 +82,11 @@ class ExampleUnitTest {
     }
 
     @Test
-    fun lrcParserExtractsSyncedLinesInOrder() {
+    fun lrcParserExtractsSyncedLinesInOrderAndComputesEndTimes() {
         val sampleLrc = """
             [00:12.50]First line here
             [00:05.20]Intro line
+            [00:16.00]
             [01:02.00]Chorus begins
         """.trimIndent()
         val parsed = LrcParser.parse(sampleLrc, null, 180)
@@ -93,7 +94,10 @@ class ExampleUnitTest {
         assertEquals(5_200L, parsed[0].timeMs)
         assertEquals("Intro line", parsed[0].text)
         assertEquals(12_500L, parsed[1].timeMs)
+        // Explicit blank timestamp [00:16.00] marks the end of "First line here"
+        assertEquals(16_000L, parsed[1].endTimeMs)
         assertEquals(62_000L, parsed[2].timeMs)
+        assertTrue((parsed[2].endTimeMs ?: 0L) > 62_000L)
     }
 
     @Test
