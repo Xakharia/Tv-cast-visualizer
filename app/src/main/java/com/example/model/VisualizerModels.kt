@@ -127,6 +127,17 @@ enum class BigLyricColorOption(val label: String, val argbHex: Long?) {
     fun next(): BigLyricColorOption = entries[(ordinal + 1) % entries.size]
 }
 
+enum class LyricVisualEffect(val label: String) {
+    NONE("None"),
+    FIRE("Fire"),
+    WATER_DROP("Water Drop"),
+    FROZEN("Frozen"),
+    SMOKE("Smoke"),
+    MIST("Mist");
+
+    fun next(): LyricVisualEffect = entries[(ordinal + 1) % entries.size]
+}
+
 val ALLOWED_FPS_OPTIONS = listOf(30, 60, 90)
 
 @Immutable
@@ -154,6 +165,9 @@ data class VisualizerConfig(
     val bigLyricAnimation: BigLyricAnimation = BigLyricAnimation.FADE,
     val bigLyricColor: BigLyricColorOption = BigLyricColorOption.AUTO,
     val bigLyricTransparencyPercent: Int = 20,
+    val lyricVisualEffect: LyricVisualEffect = LyricVisualEffect.NONE,
+    val bigLyricOffsetX: Float = 0f,
+    val bigLyricOffsetY: Float = 0f,
     val themeStyle: AppThemeStyle = AppThemeStyle.DARK_STUDIO,
     val customAccentHex: Long = 0xFF00E5FF,
     val favoriteStyleIndices: Set<Int> = emptySet(),

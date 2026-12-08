@@ -138,6 +138,9 @@ fun VisualizerScreen(
         onUpdateConfig { it.copy(bigLyricAnimation = it.bigLyricAnimation.next()) }
         next
     },
+    onSetBigLyricPosition: (Float, Float) -> Unit = { x, y ->
+        onUpdateConfig { it.copy(bigLyricOffsetX = x, bigLyricOffsetY = y) }
+    },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -203,7 +206,14 @@ fun VisualizerScreen(
         }
     }
 
-    val stageLyric = lyricsState.lyrics?.lines?.getOrNull(lyricsState.activeLineIndex)?.text
+    val activeIdx = lyricsState.activeLineIndex
+    val previousLyric = if (activeIdx > 0) {
+        lyricsState.lyrics?.lines?.getOrNull(activeIdx - 1)?.text?.takeIf { it.isNotBlank() }
+    } else null
+    val stageLyric = lyricsState.lyrics?.lines?.getOrNull(activeIdx)?.text
+    val nextLyric = if (activeIdx >= 0) {
+        lyricsState.lyrics?.lines?.getOrNull(activeIdx + 1)?.text?.takeIf { it.isNotBlank() }
+    } else null
 
     if (isFullscreen) {
         BackHandler { onToggleFullscreen() }
@@ -223,7 +233,8 @@ fun VisualizerScreen(
             onCycleLyricFontSize = onCycleLyricFontSize,
             onCycleLyricTransitionEffect = onCycleLyricTransitionEffect,
             onSetBigVisualizerLyrics = onSetBigVisualizerLyrics,
-            onCycleBigLyricAnimation = onCycleBigLyricAnimation
+            onCycleBigLyricAnimation = onCycleBigLyricAnimation,
+            onSetBigLyricPosition = onSetBigLyricPosition
         )
         return
     }
@@ -257,6 +268,8 @@ fun VisualizerScreen(
                     config = config,
                     playback = playback,
                     activeLyric = stageLyric,
+                    previousLyric = previousLyric,
+                    nextLyric = nextLyric,
                     albumBitmap = albumBitmap,
                     albumColors = albumColors,
                     phaseProvider = { phaseState.floatValue },
@@ -270,6 +283,7 @@ fun VisualizerScreen(
                     onCycleBigLyricAnimation = onCycleBigLyricAnimation,
                     onCycleLyricFontSize = onCycleLyricFontSize,
                     onCycleLyricTransitionEffect = onCycleLyricTransitionEffect,
+                    onSetBigLyricPosition = onSetBigLyricPosition,
                     modifier = Modifier
                         .weight(1.2f)
                         .fillMaxHeight()
@@ -310,6 +324,8 @@ fun VisualizerScreen(
                     config = config,
                     playback = playback,
                     activeLyric = stageLyric,
+                    previousLyric = previousLyric,
+                    nextLyric = nextLyric,
                     albumBitmap = albumBitmap,
                     albumColors = albumColors,
                     phaseProvider = { phaseState.floatValue },
@@ -323,6 +339,7 @@ fun VisualizerScreen(
                     onCycleBigLyricAnimation = onCycleBigLyricAnimation,
                     onCycleLyricFontSize = onCycleLyricFontSize,
                     onCycleLyricTransitionEffect = onCycleLyricTransitionEffect,
+                    onSetBigLyricPosition = onSetBigLyricPosition,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(270.dp)
@@ -405,6 +422,8 @@ private fun VisualizerStageCard(
     config: VisualizerConfig,
     playback: PlaybackMetadata,
     activeLyric: String?,
+    previousLyric: String?,
+    nextLyric: String?,
     albumBitmap: Bitmap?,
     albumColors: Pair<Color?, Color?>,
     phaseProvider: () -> Float,
@@ -418,6 +437,7 @@ private fun VisualizerStageCard(
     onCycleLyricTransitionEffect: () -> Unit,
     onSetBigVisualizerLyrics: (Boolean) -> Unit,
     onCycleBigLyricAnimation: () -> BigLyricAnimation,
+    onSetBigLyricPosition: (Float, Float) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val bgColor = if (config.useOledBlackBg) Color.Black else Color(config.backgroundHex)
@@ -501,10 +521,13 @@ private fun VisualizerStageCard(
             if (config.showBigVisualizerLyrics && config.showLyricsOverlay && !activeLyric.isNullOrBlank()) {
                 BigVisualizerLyricsOverlay(
                     lyricText = activeLyric,
+                    previousLyric = previousLyric,
+                    nextLyric = nextLyric,
                     config = config,
                     albumBitmap = albumBitmap,
                     albumPrimary = albumColors.first,
                     albumSecondary = albumColors.second,
+                    onUpdatePosition = onSetBigLyricPosition,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -587,8 +610,11 @@ private fun VisualizerStageCard(
                 if (config.showLyricsOverlay && !config.showBigVisualizerLyrics && !activeLyric.isNullOrBlank()) {
                     AnimatedLyricLineBanner(
                         lyricText = activeLyric,
+                        previousLyric = previousLyric,
+                        nextLyric = nextLyric,
                         fontSize = config.lyricFontSize,
                         transitionEffect = config.lyricTransitionEffect,
+                        visualEffect = config.lyricVisualEffect,
                         onCycleFontSize = onCycleLyricFontSize,
                         onCycleTransitionEffect = onCycleLyricTransitionEffect,
                         fontFamily = config.lyricFontFamily,
@@ -886,7 +912,8 @@ private fun FullscreenVisualizerStage(
     onCycleLyricFontSize: () -> Unit,
     onCycleLyricTransitionEffect: () -> Unit,
     onSetBigVisualizerLyrics: (Boolean) -> Unit,
-    onCycleBigLyricAnimation: () -> BigLyricAnimation
+    onCycleBigLyricAnimation: () -> BigLyricAnimation,
+    onSetBigLyricPosition: (Float, Float) -> Unit
 ) {
     var showHud by remember { mutableStateOf(true) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -905,7 +932,14 @@ private fun FullscreenVisualizerStage(
         }
     }
     val clockStr = remember(nowMs) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(nowMs)) }
-    val activeLyric = lyricsState.lyrics?.lines?.getOrNull(lyricsState.activeLineIndex)?.text
+    val activeIdx = lyricsState.activeLineIndex
+    val previousLyric = if (activeIdx > 0) {
+        lyricsState.lyrics?.lines?.getOrNull(activeIdx - 1)?.text?.takeIf { it.isNotBlank() }
+    } else null
+    val activeLyric = lyricsState.lyrics?.lines?.getOrNull(activeIdx)?.text
+    val nextLyric = if (activeIdx >= 0) {
+        lyricsState.lyrics?.lines?.getOrNull(activeIdx + 1)?.text?.takeIf { it.isNotBlank() }
+    } else null
 
     Column(
         modifier = Modifier
@@ -1014,10 +1048,13 @@ private fun FullscreenVisualizerStage(
             if (config.showBigVisualizerLyrics && config.showLyricsOverlay && !activeLyric.isNullOrBlank()) {
                 BigVisualizerLyricsOverlay(
                     lyricText = activeLyric,
+                    previousLyric = previousLyric,
+                    nextLyric = nextLyric,
                     config = config,
                     albumBitmap = albumBitmap,
                     albumPrimary = albumColors.first,
                     albumSecondary = albumColors.second,
+                    onUpdatePosition = onSetBigLyricPosition,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -1057,8 +1094,11 @@ private fun FullscreenVisualizerStage(
                 if (config.showLyricsOverlay && !config.showBigVisualizerLyrics && !activeLyric.isNullOrBlank()) {
                     AnimatedLyricLineBanner(
                         lyricText = activeLyric,
+                        previousLyric = previousLyric,
+                        nextLyric = nextLyric,
                         fontSize = config.lyricFontSize,
                         transitionEffect = config.lyricTransitionEffect,
+                        visualEffect = config.lyricVisualEffect,
                         onCycleFontSize = onCycleLyricFontSize,
                         onCycleTransitionEffect = onCycleLyricTransitionEffect,
                         fontFamily = config.lyricFontFamily,

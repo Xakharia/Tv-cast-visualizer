@@ -62,7 +62,7 @@ val PixelifySansFontFamily = FontFamily(
 )
 
 fun LyricFontFamily.toComposeFontFamily(): FontFamily = when (this) {
-    LyricFontFamily.DEFAULT -> PlusJakartaFontFamily
+    LyricFontFamily.DEFAULT -> FontFamily.SansSerif
     LyricFontFamily.ROBOTO -> RobotoFontFamily
     LyricFontFamily.MODERN_ANTIQUA -> ModernAntiquaFontFamily
     LyricFontFamily.OUTFIT -> OutfitFontFamily

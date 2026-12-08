@@ -11,6 +11,7 @@ import com.example.model.BigLyricColorOption
 import com.example.model.LyricFontFamily
 import com.example.model.LyricFontSize
 import com.example.model.LyricTransitionEffect
+import com.example.model.LyricVisualEffect
 import com.example.model.PlaybackStatus
 import com.example.model.VisualizerColorScheme
 import com.example.model.VisualizerConfig
@@ -18,9 +19,11 @@ import com.example.model.VisualizerStyle
 import com.example.service.MediaSessionBridge
 import com.example.ui.lyrics.containsRtlScript
 import com.example.ui.lyrics.resolveBigLyricColors
+import com.example.ui.theme.toComposeFontFamily
 import com.example.ui.visualizer.smoothAudioFrame
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontFamily
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -265,11 +268,38 @@ class ExampleUnitTest {
             LyricFontFamily.entries
         )
         assertEquals(LyricFontFamily.DEFAULT, VisualizerConfig().lyricFontFamily)
+        assertEquals(FontFamily.SansSerif, LyricFontFamily.DEFAULT.toComposeFontFamily())
         assertEquals(LyricFontFamily.ROBOTO, LyricFontFamily.DEFAULT.next())
         assertEquals(LyricFontFamily.MODERN_ANTIQUA, LyricFontFamily.ROBOTO.next())
         assertEquals(LyricFontFamily.OUTFIT, LyricFontFamily.MODERN_ANTIQUA.next())
         assertEquals(LyricFontFamily.PIXEL, LyricFontFamily.OUTFIT.next())
         assertEquals(LyricFontFamily.DEFAULT, LyricFontFamily.PIXEL.next())
+    }
+
+    @Test
+    fun lyricVisualEffectsAndDragPositionDefaultsWorkCorrectly() {
+        assertEquals(
+            listOf(
+                LyricVisualEffect.NONE,
+                LyricVisualEffect.FIRE,
+                LyricVisualEffect.WATER_DROP,
+                LyricVisualEffect.FROZEN,
+                LyricVisualEffect.SMOKE,
+                LyricVisualEffect.MIST
+            ),
+            LyricVisualEffect.entries
+        )
+        assertEquals(LyricVisualEffect.FIRE, LyricVisualEffect.NONE.next())
+        assertEquals(LyricVisualEffect.WATER_DROP, LyricVisualEffect.FIRE.next())
+        assertEquals(LyricVisualEffect.FROZEN, LyricVisualEffect.WATER_DROP.next())
+        assertEquals(LyricVisualEffect.SMOKE, LyricVisualEffect.FROZEN.next())
+        assertEquals(LyricVisualEffect.MIST, LyricVisualEffect.SMOKE.next())
+        assertEquals(LyricVisualEffect.NONE, LyricVisualEffect.MIST.next())
+
+        val cfg = VisualizerConfig()
+        assertEquals(LyricVisualEffect.NONE, cfg.lyricVisualEffect)
+        assertEquals(0f, cfg.bigLyricOffsetX, 0.0001f)
+        assertEquals(0f, cfg.bigLyricOffsetY, 0.0001f)
     }
 
     @Test

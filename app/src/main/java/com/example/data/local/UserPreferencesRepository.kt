@@ -19,6 +19,7 @@ import com.example.model.BigLyricColorOption
 import com.example.model.LyricFontFamily
 import com.example.model.LyricFontSize
 import com.example.model.LyricTransitionEffect
+import com.example.model.LyricVisualEffect
 import com.example.model.VisualizerColorScheme
 import com.example.model.VisualizerConfig
 import kotlinx.coroutines.flow.Flow
@@ -59,6 +60,9 @@ class UserPreferencesRepository(private val context: Context) {
         val BIG_LYRIC_ANIMATION = stringPreferencesKey("big_lyric_animation")
         val BIG_LYRIC_COLOR = stringPreferencesKey("big_lyric_color")
         val BIG_LYRIC_TRANSPARENCY_PERCENT = intPreferencesKey("big_lyric_transparency_percent")
+        val LYRIC_VISUAL_EFFECT = stringPreferencesKey("lyric_visual_effect")
+        val BIG_LYRIC_OFFSET_X = floatPreferencesKey("big_lyric_offset_x")
+        val BIG_LYRIC_OFFSET_Y = floatPreferencesKey("big_lyric_offset_y")
     }
 
     val visualizerConfig: Flow<VisualizerConfig> = context.dataStore.data.map { prefs ->
@@ -116,6 +120,11 @@ class UserPreferencesRepository(private val context: Context) {
                 runCatching { BigLyricColorOption.valueOf(it) }.getOrNull()
             } ?: BigLyricColorOption.AUTO,
             bigLyricTransparencyPercent = (prefs[Keys.BIG_LYRIC_TRANSPARENCY_PERCENT] ?: 20).coerceIn(0, 85),
+            lyricVisualEffect = prefs[Keys.LYRIC_VISUAL_EFFECT]?.let {
+                runCatching { LyricVisualEffect.valueOf(it) }.getOrNull()
+            } ?: LyricVisualEffect.NONE,
+            bigLyricOffsetX = (prefs[Keys.BIG_LYRIC_OFFSET_X] ?: 0f).coerceIn(-0.42f, 0.42f),
+            bigLyricOffsetY = (prefs[Keys.BIG_LYRIC_OFFSET_Y] ?: 0f).coerceIn(-0.42f, 0.42f),
             themeStyle = prefs[Keys.THEME_STYLE]?.let {
                 runCatching { AppThemeStyle.valueOf(it) }.getOrNull()
             } ?: AppThemeStyle.DARK_STUDIO,
@@ -153,6 +162,9 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.BIG_LYRIC_ANIMATION] = updated.bigLyricAnimation.name
             prefs[Keys.BIG_LYRIC_COLOR] = updated.bigLyricColor.name
             prefs[Keys.BIG_LYRIC_TRANSPARENCY_PERCENT] = updated.bigLyricTransparencyPercent.coerceIn(0, 85)
+            prefs[Keys.LYRIC_VISUAL_EFFECT] = updated.lyricVisualEffect.name
+            prefs[Keys.BIG_LYRIC_OFFSET_X] = updated.bigLyricOffsetX.coerceIn(-0.42f, 0.42f)
+            prefs[Keys.BIG_LYRIC_OFFSET_Y] = updated.bigLyricOffsetY.coerceIn(-0.42f, 0.42f)
             prefs[Keys.THEME_STYLE] = updated.themeStyle.name
             prefs[Keys.ACCENT_HEX] = updated.customAccentHex
             prefs[Keys.FAVORITE_STYLES] = updated.favoriteStyleIndices.map { it.toString() }.toSet()

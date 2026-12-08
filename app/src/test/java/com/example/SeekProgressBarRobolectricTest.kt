@@ -26,8 +26,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -38,6 +40,7 @@ import com.example.model.BigLyricColorOption
 import com.example.model.LyricFontSize
 import com.example.model.LyricLine
 import com.example.model.LyricTransitionEffect
+import com.example.model.LyricVisualEffect
 import com.example.model.LyricsUiState
 import com.example.model.OutputDeviceType
 import com.example.model.PlaybackMetadata
@@ -623,5 +626,150 @@ class SeekProgressBarRobolectricTest {
         composeRule.onNodeWithTag("favorite_star_0").performScrollTo().assertIsDisplayed().performClick()
         composeRule.mainClock.advanceTimeBy(100)
         assertTrue(0 in config.favoriteStyleIndices)
+    }
+
+    @Test
+    @Config(qualifiers = "w800dp-h400dp-land")
+    fun `fade mode shows previous and next lyric lines on both banner and draggable big lyrics`() {
+        composeRule.mainClock.autoAdvance = false
+        var config by mutableStateOf(
+            VisualizerConfig(
+                lyricTransitionEffect = LyricTransitionEffect.FADE,
+                bigLyricAnimation = BigLyricAnimation.FADE,
+                showBigVisualizerLyrics = false
+            )
+        )
+
+        fun settle(ms: Long = 180L) {
+            composeRule.waitForIdle()
+            composeRule.mainClock.advanceTimeBy(ms)
+            composeRule.waitForIdle()
+        }
+
+        val lyricsState = LyricsUiState(
+            lyrics = SyncedLyrics(
+                trackTitle = "Track",
+                artistName = "Artist",
+                durationSec = 180,
+                lines = listOf(
+                    LyricLine(0L, "Previous faded line"),
+                    LyricLine(4000L, "Current active line"),
+                    LyricLine(8000L, "Next upcoming line")
+                ),
+                isSynced = true
+            ),
+            activeLineIndex = 1
+        )
+
+        composeRule.setContent {
+            AAVisualizerTheme {
+                Box(modifier = Modifier.size(width = 800.dp, height = 400.dp)) {
+                    CarDashboardScreen(
+                        frame = AudioAnalysisFrame(),
+                        config = config,
+                        playback = PlaybackMetadata(title = "Track", artist = "Artist"),
+                        currentDevice = OutputDeviceType.CAR_AUDIO,
+                        activeSource = AudioInputSource.EXTERNAL_SESSION,
+                        mediaVolumePercent = 60,
+                        lyricsState = lyricsState,
+                        albumBitmap = null,
+                        albumColors = null to null,
+                        isFullscreen = true,
+                        onSetFullscreen = {},
+                        onTogglePlayPause = {},
+                        onNextTrack = {},
+                        onPrevTrack = {},
+                        onSeekTo = {},
+                        onCycleVisualizer = {},
+                        onCycleColorScheme = { VisualizerColorScheme.CYBER_CYAN },
+                        onToggleFavorite = {},
+                        onSetFavoritesOnly = {},
+                        onAdjustVolume = { 60 },
+                        onUpdateConfig = { transform -> config = transform(config) },
+                        onNavigateVisualizerStyles = {},
+                        onNavigateLyrics = {},
+                        onNavigateSettings = {}
+                    )
+                }
+            }
+        }
+        settle(200)
+
+        // Small lyric banner in FADE mode shows faded previous & next lines
+        composeRule.onNodeWithTag("lyric_banner_previous_line", useUnmergedTree = true)
+            .assertTextContains("Previous faded line")
+        composeRule.onNodeWithTag("lyric_banner_next_line", useUnmergedTree = true)
+            .assertTextContains("Next upcoming line")
+
+        // Switch to Big Lyrics (still in FADE mode)
+        composeRule.onNodeWithTag("lyric_banner_interactive").performTouchInput { longClick() }
+        settle(250)
+        assertTrue(config.showBigVisualizerLyrics)
+
+        composeRule.onNodeWithTag("big_lyric_previous_text").assertTextContains("Previous faded line")
+        composeRule.onNodeWithTag("big_lyric_next_text").assertTextContains("Next upcoming line")
+
+        // Drag Big Lyrics vertically and verify offset persists via callback
+        composeRule.onNodeWithTag("big_lyric_draggable_container").performTouchInput {
+            swipeUp()
+        }
+        settle(150)
+        assertTrue("Expected drag to update bigLyricOffsetY", config.bigLyricOffsetY < 0f)
+    }
+
+    @Test
+    @Config(qualifiers = "w480dp-h800dp")
+    fun `lyrics menu selects atmospheric fx and resets custom big lyric position`() {
+        composeRule.mainClock.autoAdvance = false
+        var visualFx by mutableStateOf(LyricVisualEffect.NONE)
+        var resetCalled by mutableStateOf(false)
+
+        fun settle(ms: Long = 150L) {
+            composeRule.waitForIdle()
+            composeRule.mainClock.advanceTimeBy(ms)
+            composeRule.waitForIdle()
+        }
+
+        composeRule.setContent {
+            AAVisualizerTheme {
+                LyricsScreen(
+                    playback = PlaybackMetadata(title = "Track", artist = "Artist"),
+                    lyricsState = LyricsUiState(),
+                    autoLyricsEnabled = true,
+                    lyricVisualEffect = visualFx,
+                    hasCustomBigLyricPosition = true,
+                    onSetAutoLyrics = {},
+                    onRefreshLyrics = { _, _, _ -> },
+                    onAdjustOffset = {},
+                    onSelectVisualEffect = { visualFx = it },
+                    onCycleVisualEffect = { visualFx = visualFx.next() },
+                    onResetBigLyricPosition = { resetCalled = true }
+                )
+            }
+        }
+        settle(120)
+
+        composeRule.onNodeWithTag("lyrics_customize_button").performClick()
+        composeRule.waitUntil(timeoutMillis = 3000) {
+            composeRule.mainClock.advanceTimeBy(60)
+            composeRule.onAllNodesWithTag("lyric_fx_chip_FIRE").fetchSemanticsNodes().isNotEmpty()
+        }
+        settle(350)
+
+        composeRule.onNodeWithTag("lyric_fx_chip_FIRE").performScrollTo().performClick()
+        settle(100)
+        assertEquals(LyricVisualEffect.FIRE, visualFx)
+
+        composeRule.onNodeWithTag("lyric_fx_chip_FROZEN").performScrollTo().performClick()
+        settle(100)
+        assertEquals(LyricVisualEffect.FROZEN, visualFx)
+
+        composeRule.onNodeWithTag("lyric_fx_chip_MIST").performScrollTo().performClick()
+        settle(100)
+        assertEquals(LyricVisualEffect.MIST, visualFx)
+
+        composeRule.onNodeWithTag("reset_lyric_position_button").performScrollTo().performClick()
+        settle(100)
+        assertTrue(resetCalled)
     }
 }

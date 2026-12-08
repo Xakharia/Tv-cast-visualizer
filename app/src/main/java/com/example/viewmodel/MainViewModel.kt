@@ -21,6 +21,7 @@ import com.example.model.BigLyricColorOption
 import com.example.model.LyricFontFamily
 import com.example.model.LyricFontSize
 import com.example.model.LyricTransitionEffect
+import com.example.model.LyricVisualEffect
 import com.example.model.LyricsUiState
 import com.example.model.OutputDeviceType
 import com.example.model.PlaybackMetadata
@@ -369,6 +370,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val clamped = percent.coerceIn(0, 85)
         viewModelScope.launch {
             repo.updateVisualizerConfig { it.copy(bigLyricTransparencyPercent = clamped) }
+        }
+    }
+
+    fun setLyricVisualEffect(effect: LyricVisualEffect) {
+        viewModelScope.launch {
+            repo.updateVisualizerConfig { it.copy(lyricVisualEffect = effect) }
+        }
+    }
+
+    fun cycleLyricVisualEffect(): LyricVisualEffect {
+        val next = visualizerConfig.value.lyricVisualEffect.next()
+        viewModelScope.launch {
+            repo.updateVisualizerConfig { cfg ->
+                cfg.copy(lyricVisualEffect = cfg.lyricVisualEffect.next())
+            }
+        }
+        return next
+    }
+
+    fun setBigLyricPosition(offsetX: Float, offsetY: Float) {
+        val clampedX = offsetX.coerceIn(-0.42f, 0.42f)
+        val clampedY = offsetY.coerceIn(-0.42f, 0.42f)
+        viewModelScope.launch {
+            repo.updateVisualizerConfig {
+                it.copy(bigLyricOffsetX = clampedX, bigLyricOffsetY = clampedY)
+            }
+        }
+    }
+
+    fun resetBigLyricPosition() {
+        viewModelScope.launch {
+            repo.updateVisualizerConfig {
+                it.copy(bigLyricOffsetX = 0f, bigLyricOffsetY = 0f)
+            }
         }
     }
 }

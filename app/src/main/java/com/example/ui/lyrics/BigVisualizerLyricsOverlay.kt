@@ -1,15 +1,24 @@
 package com.example.ui.lyrics
 
 import android.graphics.Bitmap
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +26,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,6 +42,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +57,7 @@ import com.example.model.BigLyricAnimation
 import com.example.model.BigLyricColorOption
 import com.example.model.LyricFontFamily
 import com.example.model.LyricFontSize
+import com.example.model.LyricVisualEffect
 import com.example.model.VisualizerConfig
 import com.example.model.VisualizerStyle
 import com.example.ui.theme.toComposeFontFamily
@@ -127,7 +140,6 @@ fun resolveBigLyricColors(
     val palette = resolveVisualizerPalette(config, albumPrimary, albumSecondary)
     val baseBg = if (config.useOledBlackBg) Color.Black else Color(config.backgroundHex)
 
-    // GOLD_WATTS_VU renders a bright warm golden-amber meter face across most of the stage.
     val styleSurfaceColor = when (config.activeStyle) {
         VisualizerStyle.GOLD_WATTS_VU -> Color(0xFFE0B437)
         VisualizerStyle.VFD_STEREO_VU -> Color(0xFF0A1014)
@@ -163,11 +175,11 @@ fun resolveBigLyricColors(
     }
 
     val candidates = listOf(
-        Color(0xFFF8FAFF), // Crisp ice white
-        Color(0xFF0B0E16), // Deep obsidian ink (best on bright golden meters / white art)
-        Color(0xFFFFF3B0), // Warm cream gold
-        Color(0xFF80F5FF), // Luminous sky cyan
-        Color(0xFFFF9EC4)  // Soft luminous coral rose
+        Color(0xFFF8FAFF),
+        Color(0xFF0B0E16),
+        Color(0xFFFFF3B0),
+        Color(0xFF80F5FF),
+        Color(0xFFFF9EC4)
     )
 
     val best = candidates.maxByOrNull { candidate ->
@@ -199,7 +211,10 @@ fun BigVisualizerLyricsOverlay(
     albumBitmap: Bitmap?,
     albumPrimary: Color?,
     albumSecondary: Color?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    previousLyric: String? = null,
+    nextLyric: String? = null,
+    onUpdatePosition: ((Float, Float) -> Unit)? = null
 ) {
     val resolvedColors = remember(
         config.bigLyricColor,
@@ -215,16 +230,37 @@ fun BigVisualizerLyricsOverlay(
         resolveBigLyricColors(config, albumBitmap, albumPrimary, albumSecondary)
     }
 
+    val appearance = remember(
+        config.lyricVisualEffect,
+        resolvedColors.textColor,
+        resolvedColors.shadowColor,
+        config.bigLyricColor
+    ) {
+        resolveLyricEffectAppearance(
+            effect = config.lyricVisualEffect,
+            baseTextColor = resolvedColors.textColor,
+            baseShadowColor = resolvedColors.shadowColor,
+            isAutoColor = config.bigLyricColor == BigLyricColorOption.AUTO
+        )
+    }
+
     val opacity = ((100 - config.bigLyricTransparencyPercent.coerceIn(0, 85)) / 100f)
         .coerceIn(0.15f, 1.0f)
 
     var currentLine by remember { mutableStateOf(lyricText) }
-    var previousLine by remember { mutableStateOf<String?>(null) }
+    var previousAnimLine by remember { mutableStateOf<String?>(null) }
     val progress = remember { Animatable(1f) }
+
+    var dragFracX by remember { mutableFloatStateOf(config.bigLyricOffsetX.coerceIn(-0.42f, 0.42f)) }
+    var dragFracY by remember { mutableFloatStateOf(config.bigLyricOffsetY.coerceIn(-0.42f, 0.42f)) }
+    LaunchedEffect(config.bigLyricOffsetX, config.bigLyricOffsetY) {
+        dragFracX = config.bigLyricOffsetX.coerceIn(-0.42f, 0.42f)
+        dragFracY = config.bigLyricOffsetY.coerceIn(-0.42f, 0.42f)
+    }
 
     LaunchedEffect(lyricText, config.bigLyricAnimation) {
         if (lyricText != currentLine) {
-            previousLine = currentLine
+            previousAnimLine = currentLine
             currentLine = lyricText
         }
         val durationMs = when (config.bigLyricAnimation) {
@@ -240,7 +276,7 @@ fun BigVisualizerLyricsOverlay(
             targetValue = 1f,
             animationSpec = tween(durationMillis = durationMs, easing = LinearEasing)
         )
-        previousLine = null
+        previousAnimLine = null
     }
 
     BoxWithConstraints(
@@ -261,49 +297,164 @@ fun BigVisualizerLyricsOverlay(
         val baseSp = (stageMin * 0.088f).coerceIn(18f, 34f)
         val fontSp = (baseSp * sizeMult).coerceIn(18f, 48f)
 
-        // Explosion burst particle shockwave rendered on Canvas behind the lyric text
+        val widthPx = with(LocalDensity.current) { maxWidth.toPx() }.coerceAtLeast(1f)
+        val heightPx = with(LocalDensity.current) { maxHeight.toPx() }.coerceAtLeast(1f)
+
         if (config.bigLyricAnimation == BigLyricAnimation.EXPLOSION && p < 0.99f) {
             ExplosionBurstCanvas(
                 progress = p,
                 burstColor = resolvedColors.accentBurstColor,
-                secondaryColor = resolvedColors.textColor
+                secondaryColor = appearance.textColor
             )
         }
 
-        val widthPx = with(androidx.compose.ui.platform.LocalDensity.current) { maxWidth.toPx() }
-        val heightPx = with(androidx.compose.ui.platform.LocalDensity.current) { maxHeight.toPx() }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    translationX = dragFracX * widthPx
+                    translationY = dragFracY * heightPx
+                }
+                .pointerInput(widthPx, heightPx, onUpdatePosition) {
+                    detectDragGestures(
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            dragFracX = (dragFracX + dragAmount.x / widthPx).coerceIn(-0.42f, 0.42f)
+                            dragFracY = (dragFracY + dragAmount.y / heightPx).coerceIn(-0.42f, 0.42f)
+                        },
+                        onDragEnd = {
+                            onUpdatePosition?.invoke(dragFracX, dragFracY)
+                        },
+                        onDragCancel = {
+                            onUpdatePosition?.invoke(dragFracX, dragFracY)
+                        }
+                    )
+                }
+                .testTag("big_lyric_draggable_container"),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (config.bigLyricAnimation == BigLyricAnimation.FADE && !previousLyric.isNullOrBlank()) {
+                AnimatedContent(
+                    targetState = previousLyric,
+                    transitionSpec = { fadeIn(tween(340)) togetherWith fadeOut(tween(240)) },
+                    label = "bigPrevFade"
+                ) { prevText ->
+                    FadedContextBigLyricLine(
+                        text = prevText,
+                        fontFamily = config.lyricFontFamily,
+                        fontSp = (fontSp * 0.62f).coerceAtLeast(14f),
+                        textColor = appearance.textColor.copy(alpha = 0.40f),
+                        shadowColor = appearance.shadowColor.copy(alpha = 0.50f),
+                        modifier = Modifier.testTag("big_lyric_previous_text")
+                    )
+                }
+            }
 
-        // Outgoing previous lyric line
-        val outgoing = previousLine
-        if (!outgoing.isNullOrBlank() && p < 0.98f) {
-            AnimatedBigLyricTextInstance(
-                text = outgoing,
-                isIncoming = false,
-                progress = p,
-                animation = config.bigLyricAnimation,
-                fontFamily = config.lyricFontFamily,
-                fontSp = fontSp,
-                textColor = resolvedColors.textColor,
-                shadowColor = resolvedColors.shadowColor,
-                widthPx = widthPx,
-                heightPx = heightPx,
-                isPrimaryTag = false
-            )
+            Box(
+                modifier = Modifier
+                    .wrapContentWidth()
+                    .widthIn(min = 120.dp, max = (this@BoxWithConstraints.maxWidth * 0.94f).coerceAtLeast(180.dp))
+                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (config.lyricVisualEffect != LyricVisualEffect.NONE) {
+                    LyricTextEffectAura(
+                        effect = config.lyricVisualEffect,
+                        lineKey = currentLine,
+                        textBaselineFractionY = 0.62f,
+                        compact = false,
+                        modifier = Modifier.matchParentSize()
+                    )
+                }
+                val outgoing = previousAnimLine
+                if (!outgoing.isNullOrBlank() && p < 0.98f) {
+                    AnimatedBigLyricTextInstance(
+                        text = outgoing,
+                        isIncoming = false,
+                        progress = p,
+                        animation = config.bigLyricAnimation,
+                        fontFamily = config.lyricFontFamily,
+                        fontSp = fontSp,
+                        textColor = appearance.textColor,
+                        shadowColor = appearance.shadowColor,
+                        shadowBlur = appearance.shadowBlur,
+                        widthPx = widthPx,
+                        heightPx = heightPx,
+                        isPrimaryTag = false
+                    )
+                }
+
+                AnimatedBigLyricTextInstance(
+                    text = currentLine,
+                    isIncoming = true,
+                    progress = p,
+                    animation = config.bigLyricAnimation,
+                    fontFamily = config.lyricFontFamily,
+                    fontSp = fontSp,
+                    textColor = appearance.textColor,
+                    shadowColor = appearance.shadowColor,
+                    shadowBlur = appearance.shadowBlur,
+                    widthPx = widthPx,
+                    heightPx = heightPx,
+                    isPrimaryTag = true
+                )
+            }
+
+            if (config.bigLyricAnimation == BigLyricAnimation.FADE && !nextLyric.isNullOrBlank()) {
+                AnimatedContent(
+                    targetState = nextLyric,
+                    transitionSpec = { fadeIn(tween(340)) togetherWith fadeOut(tween(240)) },
+                    label = "bigNextFade"
+                ) { nextText ->
+                    FadedContextBigLyricLine(
+                        text = nextText,
+                        fontFamily = config.lyricFontFamily,
+                        fontSp = (fontSp * 0.62f).coerceAtLeast(14f),
+                        textColor = appearance.textColor.copy(alpha = 0.40f),
+                        shadowColor = appearance.shadowColor.copy(alpha = 0.50f),
+                        modifier = Modifier.testTag("big_lyric_next_text")
+                    )
+                }
+            }
         }
+    }
+}
 
-        // Incoming / active lyric line
-        AnimatedBigLyricTextInstance(
-            text = currentLine,
-            isIncoming = true,
-            progress = p,
-            animation = config.bigLyricAnimation,
-            fontFamily = config.lyricFontFamily,
-            fontSp = fontSp,
-            textColor = resolvedColors.textColor,
-            shadowColor = resolvedColors.shadowColor,
-            widthPx = widthPx,
-            heightPx = heightPx,
-            isPrimaryTag = true
+@Composable
+private fun FadedContextBigLyricLine(
+    text: String,
+    fontFamily: LyricFontFamily,
+    fontSp: Float,
+    textColor: Color,
+    shadowColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val isRtl = remember(text) { containsRtlScript(text) }
+    CompositionLocalProvider(
+        LocalLayoutDirection provides if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontFamily = fontFamily.toComposeFontFamily(),
+                fontSize = fontSp.sp,
+                lineHeight = (fontSp * 1.24f).sp,
+                fontWeight = FontWeight.Bold,
+                textDirection = if (isRtl) TextDirection.Rtl else TextDirection.Content,
+                shadow = Shadow(
+                    color = shadowColor,
+                    offset = Offset(0f, 2f),
+                    blurRadius = 10f
+                )
+            ),
+            textAlign = TextAlign.Center,
+            color = textColor,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
         )
     }
 }
@@ -321,7 +472,6 @@ private fun ExplosionBurstCanvas(
         val eased = 1f - (1f - progress).pow(3)
         val fade = (1f - progress).coerceIn(0f, 1f)
 
-        // Shockwave ring
         drawCircle(
             color = burstColor.copy(alpha = 0.52f * fade),
             radius = maxR * (0.14f + eased * 0.86f),
@@ -329,7 +479,6 @@ private fun ExplosionBurstCanvas(
             style = Stroke(width = (10f * fade).coerceAtLeast(1.5f))
         )
 
-        // Radial sparks
         val sparkCount = 18
         for (i in 0 until sparkCount) {
             val angle = (i.toFloat() / sparkCount) * (2f * PI.toFloat())
@@ -356,6 +505,7 @@ private fun AnimatedBigLyricTextInstance(
     fontSp: Float,
     textColor: Color,
     shadowColor: Color,
+    shadowBlur: Float,
     widthPx: Float,
     heightPx: Float,
     isPrimaryTag: Boolean
@@ -482,7 +632,7 @@ private fun AnimatedBigLyricTextInstance(
         shadow = Shadow(
             color = shadowColor,
             offset = Offset(0f, 3f),
-            blurRadius = 14f
+            blurRadius = shadowBlur
         )
     )
 
@@ -492,10 +642,9 @@ private fun AnimatedBigLyricTextInstance(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
+                .padding(horizontal = 24.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center
         ) {
-            // Chromatic RGB split echo layers during Distortion animation
             if (animation == BigLyricAnimation.DISTORTION && isIncoming && progress < 0.94f) {
                 val split = (1f - progress) * 14f
                 Text(

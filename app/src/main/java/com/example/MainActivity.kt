@@ -335,7 +335,8 @@ fun AAVisualizerRoot(
                             onCycleLyricFontSize = { viewModel.cycleLyricFontSize() },
                             onCycleLyricTransitionEffect = { viewModel.cycleLyricTransitionEffect() },
                             onSetBigVisualizerLyrics = viewModel::setBigVisualizerLyrics,
-                            onCycleBigLyricAnimation = viewModel::cycleBigLyricAnimation
+                            onCycleBigLyricAnimation = viewModel::cycleBigLyricAnimation,
+                            onSetBigLyricPosition = viewModel::setBigLyricPosition
                         )
                     }
                     composable(ROUTE_VISUALIZER) {
@@ -361,7 +362,8 @@ fun AAVisualizerRoot(
                             onCycleLyricFontSize = { viewModel.cycleLyricFontSize() },
                             onCycleLyricTransitionEffect = viewModel::cycleLyricTransitionEffect,
                             onSetBigVisualizerLyrics = viewModel::setBigVisualizerLyrics,
-                            onCycleBigLyricAnimation = viewModel::cycleBigLyricAnimation
+                            onCycleBigLyricAnimation = viewModel::cycleBigLyricAnimation,
+                            onSetBigLyricPosition = viewModel::setBigLyricPosition
                         )
                     }
                     composable(ROUTE_LYRICS) {
@@ -376,6 +378,8 @@ fun AAVisualizerRoot(
                             bigLyricAnimation = config.bigLyricAnimation,
                             bigLyricColor = config.bigLyricColor,
                             bigLyricTransparencyPercent = config.bigLyricTransparencyPercent,
+                            lyricVisualEffect = config.lyricVisualEffect,
+                            hasCustomBigLyricPosition = config.bigLyricOffsetX != 0f || config.bigLyricOffsetY != 0f,
                             onSetAutoLyrics = viewModel::setAutoLyrics,
                             onRefreshLyrics = viewModel::fetchLyrics,
                             onAdjustOffset = viewModel::adjustLyricsOffset,
@@ -392,7 +396,10 @@ fun AAVisualizerRoot(
                             onCycleBigLyricAnimation = { viewModel.cycleBigLyricAnimation() },
                             onSelectBigLyricAnimation = viewModel::setBigLyricAnimation,
                             onSelectBigLyricColor = viewModel::setBigLyricColor,
-                            onSetBigLyricTransparencyPercent = viewModel::setBigLyricTransparencyPercent
+                            onSetBigLyricTransparencyPercent = viewModel::setBigLyricTransparencyPercent,
+                            onSelectVisualEffect = viewModel::setLyricVisualEffect,
+                            onCycleVisualEffect = { viewModel.cycleLyricVisualEffect() },
+                            onResetBigLyricPosition = viewModel::resetBigLyricPosition
                         )
                     }
                     composable(ROUTE_SETTINGS) {

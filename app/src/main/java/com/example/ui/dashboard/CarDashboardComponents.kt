@@ -167,6 +167,8 @@ internal fun CarAutoBottomDeck(
     activeSource: AudioInputSource,
     albumBitmap: Bitmap?,
     currentLyric: String?,
+    previousLyric: String? = null,
+    nextLyric: String? = null,
     onPrevTrack: () -> Unit,
     onTogglePlayPause: () -> Unit,
     onNextTrack: () -> Unit,
@@ -186,9 +188,12 @@ internal fun CarAutoBottomDeck(
         if (config.showLyricsOverlay && !config.showBigVisualizerLyrics && !currentLyric.isNullOrBlank()) {
             AnimatedLyricLineBanner(
                 lyricText = currentLyric,
+                previousLyric = previousLyric,
+                nextLyric = nextLyric,
                 fontSize = config.lyricFontSize,
                 fontFamily = config.lyricFontFamily,
                 transitionEffect = config.lyricTransitionEffect,
+                visualEffect = config.lyricVisualEffect,
                 onCycleFontSize = onCycleLyricFontSize,
                 onCycleTransitionEffect = onCycleLyricTransitionEffect,
                 onLongClickBanner = onPromoteToBigLyrics

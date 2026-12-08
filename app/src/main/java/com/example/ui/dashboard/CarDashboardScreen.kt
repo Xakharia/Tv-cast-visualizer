@@ -127,6 +127,9 @@ fun CarDashboardScreen(
         onUpdateConfig { it.copy(bigLyricAnimation = it.bigLyricAnimation.next()) }
         next
     },
+    onSetBigLyricPosition: (Float, Float) -> Unit = { x, y ->
+        onUpdateConfig { it.copy(bigLyricOffsetX = x, bigLyricOffsetY = y) }
+    },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -238,7 +241,14 @@ fun CarDashboardScreen(
         BackHandler { onSetFullscreen(true) }
     }
 
-    val currentLyric = lyricsState.lyrics?.lines?.getOrNull(lyricsState.activeLineIndex)?.text
+    val activeIdx = lyricsState.activeLineIndex
+    val previousLyric = if (activeIdx > 0) {
+        lyricsState.lyrics?.lines?.getOrNull(activeIdx - 1)?.text?.takeIf { it.isNotBlank() }
+    } else null
+    val currentLyric = lyricsState.lyrics?.lines?.getOrNull(activeIdx)?.text
+    val nextLyric = if (activeIdx >= 0) {
+        lyricsState.lyrics?.lines?.getOrNull(activeIdx + 1)?.text?.takeIf { it.isNotBlank() }
+    } else null
 
     Column(
         modifier = modifier
@@ -376,10 +386,13 @@ fun CarDashboardScreen(
                             ) {
                                 BigVisualizerLyricsOverlay(
                                     lyricText = currentLyric,
+                                    previousLyric = previousLyric,
+                                    nextLyric = nextLyric,
                                     config = config,
                                     albumBitmap = albumBitmap,
                                     albumPrimary = albumColors.first,
                                     albumSecondary = albumColors.second,
+                                    onUpdatePosition = onSetBigLyricPosition,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             }
@@ -560,9 +573,12 @@ fun CarDashboardScreen(
                             if (showHud && config.showLyricsOverlay && !config.showBigVisualizerLyrics && !currentLyric.isNullOrBlank()) {
                                 AnimatedLyricLineBanner(
                                     lyricText = currentLyric,
+                                    previousLyric = previousLyric,
+                                    nextLyric = nextLyric,
                                     fontSize = config.lyricFontSize,
                                     fontFamily = config.lyricFontFamily,
                                     transitionEffect = config.lyricTransitionEffect,
+                                    visualEffect = config.lyricVisualEffect,
                                     onCycleFontSize = onCycleLyricFontSize,
                                     onCycleTransitionEffect = onCycleLyricTransitionEffect,
                                     onLongClickBanner = {
@@ -644,6 +660,8 @@ fun CarDashboardScreen(
                                     activeSource = activeSource,
                                     albumBitmap = albumBitmap,
                                     currentLyric = currentLyric,
+                                    previousLyric = previousLyric,
+                                    nextLyric = nextLyric,
                                     onPrevTrack = onPrevTrack,
                                     onTogglePlayPause = onTogglePlayPause,
                                     onNextTrack = onNextTrack,
